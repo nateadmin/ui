@@ -663,8 +663,12 @@ function DataList<T>({
         })}
         {showEnd ? (
           <div role="cell" className="flex justify-end">
+            {/* A row whose menu has no items (a payment line under a merchant) shows no button; the slot stays. */}
             {rowEnd === "menu" && rowMenu ? (
-              <RowMenu label="Row actions">{rowMenu(row)}</RowMenu>
+              (() => {
+                const items = rowMenu(row)
+                return items == null || items === false ? <span aria-hidden="true" className="-my-1 inline-block h-8 w-8" /> : <RowMenu label="Row actions">{items}</RowMenu>
+              })()
             ) : (
               <ChevronRightIcon
                 aria-hidden="true"
@@ -789,7 +793,10 @@ function DataList<T>({
                       {showEnd ? (
                         <div className="-mt-1 -mr-1 shrink-0">
                           {rowEnd === "menu" && rowMenu ? (
-                            <RowMenu label="Row actions">{rowMenu(row)}</RowMenu>
+                            (() => {
+                              const items = rowMenu(row)
+                              return items == null || items === false ? null : <RowMenu label="Row actions">{items}</RowMenu>
+                            })()
                           ) : (
                             <ChevronRightIcon aria-hidden="true" className="text-muted-foreground mt-1 size-4" />
                           )}
