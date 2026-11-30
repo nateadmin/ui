@@ -1,5 +1,12 @@
 # @nateadmin/ui
 
+## 0.26.0
+
+### Minor Changes
+
+- 9af7688: ExportMenu: the Toolbar export menu as a component of its own (CSV, Excel, PDF, Email), the one way a table leaves an app.
+- ade8c2e: DataList: `allCount` and `onSelectAll` offer "Select all N" on a list paged on the server, the same line a list given every row shows.
+
 ## 0.25.5
 
 ### Patch Changes
