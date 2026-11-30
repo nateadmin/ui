@@ -360,6 +360,7 @@ function ToolbarTabs({
   value,
   onValueChange,
   stretch = true,
+  collapseBelow,
   className,
   "aria-label": ariaLabel = "Status",
 }: {
@@ -368,6 +369,13 @@ function ToolbarTabs({
   onValueChange: (value: string) => void
   /** Fill the free space on the row, with tabs sharing it evenly (the default; false keeps the tabs at their own width). */
   stretch?: boolean
+  /**
+   * The page's own floor, in pixels of the bar's inside width: below it the tabs are a dropdown whatever
+   * this bar holds. A page whose tabs sit on different bars (each tab with its own filters) passes the
+   * room its widest bar needs, so every tab gives the same answer from the first load on (owner,
+   * 11/30/2026: never tabs on one tab of a page and a dropdown on another).
+   */
+  collapseBelow?: number
   className?: string
   "aria-label"?: string
 }) {
@@ -403,8 +411,8 @@ function ToolbarTabs({
     const needed = copy.scrollWidth + used + gap * others.length
     const widest = Math.max(needed, tabsRoomNeeded.get(groupKey) ?? 0)
     tabsRoomNeeded.set(groupKey, widest)
-    setDropdown(widest > inner)
-  }, [groupKey])
+    setDropdown(widest > inner || (collapseBelow != null && inner < collapseBelow))
+  }, [groupKey, collapseBelow])
   React.useLayoutEffect(measure)
   React.useEffect(() => {
     const bar = ref.current?.closest<HTMLElement>("[data-slot=toolbar]")
