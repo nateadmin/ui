@@ -91,6 +91,14 @@ type DataListProps<T> = {
   /** Round checkboxes for bulk select. */
   selected?: string[]
   onSelectedChange?: (ids: string[]) => void
+  /**
+   * A list paged on the server, where the rows beyond this page are not loaded: how many rows there are
+   * in all, and what selects every one of them (the app fetches their ids and passes them as `selected`).
+   * Once the page is all selected, the line under the titles offers "Select all N" the same way it does
+   * for a list given every row through `sizeFrom` (owner, 11/30/2026: the standard on every list).
+   */
+  allCount?: number
+  onSelectAll?: () => void | Promise<void>
 
   sort?: ListSort
   /** Click cycles a column: ascending, descending, then back to no sort. */
@@ -300,6 +308,8 @@ function DataList<T>({
   "aria-label": ariaLabel = "List",
   selected,
   onSelectedChange,
+  allCount,
+  onSelectAll,
   sort = null,
   onSortChange,
   onRowClick,
@@ -367,9 +377,13 @@ function DataList<T>({
   /* Every row across all pages (sizeFrom). Once the page's rows are all picked and there are more
      beyond it, a line under the titles offers to select every one of them (owner rule, 11/25/2026). */
   const everyId = React.useMemo(() => (sizeFrom ?? rows).map(getRowId), [sizeFrom, rows, getRowId])
-  const everyPicked = everyId.length > 0 && everyId.every((id) => picked.includes(id))
-  const offerAll = selectable && allPicked && everyId.length > rows.length
-  const selectEveryRow = () => onSelectedChange?.([...new Set([...picked, ...everyId])])
+  const everyCount = allCount ?? everyId.length
+  const everyPicked = allCount != null ? picked.length >= allCount : everyId.length > 0 && everyId.every((id) => picked.includes(id))
+  const offerAll = selectable && allPicked && everyCount > rows.length
+  const selectEveryRow = () => {
+    if (allCount != null) void onSelectAll?.()
+    else onSelectedChange?.([...new Set([...picked, ...everyId])])
+  }
 
   const sortBy = (column: string) => {
     if (!onSortChange) return
@@ -718,7 +732,7 @@ function DataList<T>({
         >
           {everyPicked ? (
             <span>
-              All {everyId.length.toLocaleString("en-US")} selected.{" "}
+              All {everyCount.toLocaleString("en-US")} selected.{" "}
               <button type="button" className="text-foreground underline-offset-2 hover:underline" onClick={() => onSelectedChange?.([])}>
                 Clear
               </button>
@@ -727,7 +741,7 @@ function DataList<T>({
             <span>
               {pickedHere.toLocaleString("en-US")} on this page selected.{" "}
               <button type="button" className="text-foreground underline-offset-2 hover:underline" onClick={selectEveryRow}>
-                Select all {everyId.length.toLocaleString("en-US")}
+                Select all {everyCount.toLocaleString("en-US")}
               </button>
             </span>
           )}
