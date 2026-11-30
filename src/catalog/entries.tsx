@@ -304,7 +304,7 @@ function ToolbarBuilder() {
           </Button>
         )
       case "spacer":
-        return <div aria-hidden="true" className="-mr-2 ml-auto" />
+        return <div aria-hidden="true" data-toolbar-spacer="" className="-mr-2 ml-auto" />
       default:
         return null
     }

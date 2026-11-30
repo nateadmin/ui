@@ -146,9 +146,12 @@ function Toolbar({
       className={cn(
         "bg-card text-card-foreground flex w-full flex-wrap items-center gap-2 rounded-xl border p-2",
         // Fields and dropdowns grow so each row is full; the tabs keep their own, far larger, grow so they
-        // take the free room first; buttons (Expand All, Export, Chat), the count, spacers (aria-hidden) and
-        // the actions stay at their size (a grown Expand All squeezed the tabs, 11/27/2026).
-        "[&:not([data-icons])>*:not([aria-hidden=true]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot]))]:grow",
+        // take the free room first; buttons (Expand All, Export, Chat), the count, spacers (data-toolbar-spacer)
+        // and the actions stay at their size (a grown Expand All squeezed the tabs, 11/27/2026). Never keyed
+        // on aria-hidden: an open popup marks every other part aria-hidden for screen readers, and keying on
+        // it handed the open picker all the free room, so the bar moved on every click (owner, 11/30/2026:
+        // nothing on the bar ever changes width).
+        "[&:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot]))]:grow",
         // Icons only: hide text and dropdown arrows, show the stand-in icons.
         "[&[data-icons]_[data-toolbar-label]]:sr-only [&[data-icons]_[data-toolbar-chevron]]:hidden [&[data-icons]_[data-toolbar-icon]]:block",
         // Icons only: every button with a label starts as a 36px square.
@@ -161,7 +164,7 @@ function Toolbar({
         // Icons only: the bar never leaves empty space. Fields (search, tabs) take
         // nearly all the free room on their row, so icons beside them stay square;
         // on a row of icons alone, the icons widen evenly to fill it.
-        "[&[data-icons]>*:not([aria-hidden=true])]:grow [&[data-icons]>[data-toolbar-fill]]:grow-[100000]",
+        "[&[data-icons]>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard])]:grow [&[data-icons]>[data-toolbar-fill]]:grow-[100000]",
         className,
       )}
       {...props}
