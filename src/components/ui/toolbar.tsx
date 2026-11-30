@@ -2408,6 +2408,7 @@ export {
   ToolbarCount,
   ToolbarDateRange,
   ToolbarExport,
+  ToolbarExport as ExportMenu,
   ToolbarFilter,
   ToolbarFilterDialog,
   ToolbarFoldAll,

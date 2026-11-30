@@ -97,6 +97,7 @@ Toolbar parts:
 | `ToolbarDateRange` | One compact field: "Custom range" (or the date column's name, such as "Funding Date") until set, then the range; one fixed width so nothing moves. Opens a DateRangePicker: Start and End (typed or picked) and a Presets menu with one row per group (Days, Weeks, Months, Quarters, Years). `dataRange` fills the fields in gray with the first and last date in the rows shown. `fields`, `field` and `onFieldChange` name the date column being filtered ("Funding date: ...") and add a menu to change it. "Today" follows `timeZone`, America/New_York by default. Weeks start Sunday. |
 | `ToolbarSavedViews` | Named views of a list (filters, search, sort) for interactive browsing. Pick a view, see a dot when filters changed, "Update" the active view, "Save current view as..." with a name, delete views. The app stores views on the user's profile. Not the same as saving a report on a reports page. |
 | `ToolbarExport` | Export button that opens a dropdown to pick the format (CSV or PDF by default; pass `formats` to change). |
+| `ExportMenu` | The same export menu as a component of its own, for a dialog or a panel outside a bar: CSV, Excel, PDF or Email, the one way anything is exported or printed. |
 | `ToolbarFoldAll` | Expand all / Collapse all for a list with sub-rows: the one place sub-rows fold. |
 | `ToolbarCount` | Result count text ("6,113 rows"). |
 | `ToolbarActions` | Buttons pinned to the right edge. |
