@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.25.5
+
+### Patch Changes
+
+- b0d522d: DataList: a row whose rowMenu returns nothing shows no three-dot button (a payment line under a merchant); the slot stays so columns line up.
+
 ## 0.25.4
 
 ### Patch Changes
