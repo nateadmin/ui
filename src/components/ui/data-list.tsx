@@ -128,6 +128,11 @@ type DataListProps<T> = {
   defaultOpen?: boolean
   /** Dims a row, for example an inactive user. */
   rowMuted?: (row: T) => boolean
+  /**
+   * A sum row (a subtotal, a total, a net) on a muted band in bold, so a report reads as a report
+   * (owner, 11/30/2026): the lines are items, the bands are what they add up to.
+   */
+  rowBand?: (row: T) => boolean
   /** Right-click menu for the selected rows (ContextMenu items). */
   bulkMenu?: (ids: string[]) => React.ReactNode
 
@@ -323,6 +328,7 @@ function DataList<T>({
   onOpenRowsChange,
   defaultOpen = false,
   rowMuted,
+  rowBand,
   bulkMenu,
   density = "default",
   headerStyle = "default",
@@ -581,6 +587,7 @@ function DataList<T>({
     const on = !sub && picked.includes(id)
     const open = expanded.includes(id)
     const muted = rowMuted?.(row) ?? false
+    const band = rowBand?.(row) ?? false
     const clickable = !!onRowClick
     return (
       <div
@@ -591,6 +598,7 @@ function DataList<T>({
         aria-expanded={renderExpanded ? open : hasKids ? kidsOpen : undefined}
         data-state={on ? "selected" : undefined}
         data-sub={sub ? "" : undefined}
+        data-band={band ? "" : undefined}
         tabIndex={clickable ? 0 : undefined}
         onClick={clickable ? () => onRowClick(row) : undefined}
         onKeyDown={
@@ -610,6 +618,8 @@ function DataList<T>({
           cards ? "bg-card border-border/60 rounded-lg border" : "border-border/40 border-b last:border-b-0",
           "hover:bg-muted/30 data-[state=selected]:bg-primary/5 focus-visible:bg-muted/40",
           clickable && "cursor-pointer",
+          // A sum row: the muted band and bold figures a report gives its subtotals and totals.
+          band && "bg-muted/60 font-semibold hover:bg-muted/80",
           // A sub-row: a shade darker, so the parent reads as the line that speaks for it, with the
           // tree guide a sidebar draws for its sub-items: a line down from the parent and a tick in.
           sub && "bg-muted/20 hover:bg-muted/40",
@@ -781,14 +791,17 @@ function DataList<T>({
               {rows.map((row) => {
                 const id = getRowId(row)
                 const muted = rowMuted?.(row) ?? false
+                const band = rowBand?.(row) ?? false
                 return (
                   <li
                     key={id}
                     data-state={picked.includes(id) ? "selected" : undefined}
+                    data-band={band ? "" : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={cn(
                       "bg-card border-border/40 data-[state=selected]:bg-primary/5 rounded-lg border p-3 text-[13px]",
                       onRowClick && "cursor-pointer",
+                      band && "bg-muted/60 font-semibold",
                     )}
                   >
                     <div className="flex items-start gap-3">
