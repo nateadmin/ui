@@ -438,7 +438,9 @@ function ToolbarTabs({
       className={cn(
         "relative max-w-full min-w-0",
         !dropdown && "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-        stretch && !dropdown ? "flex-[999_1_24rem]" : "shrink-0",
+        // A small basis: a flex row wraps on the parts' asked-for sizes, never on what they shrink to, so the
+        // tabs ask for little and then take the free room on their row (owner, 11/30/2026: no needless wrap).
+        stretch && !dropdown ? "flex-[999_1_10rem]" : "shrink-0",
         className,
       )}
     >
