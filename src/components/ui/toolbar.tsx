@@ -81,8 +81,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
  *
  * Every part stretches so the bar is always full width, on one row or on
  * several: a bar never ends in empty space (owner, 11/27/2026). Tabs take
- * the free room first, dropdown buttons grow only up to their cap, and the
- * actions stay pushed to the right edge at their own size.
+ * the free room first; dropdowns are as wide as the text they show and then
+ * share the rest evenly; the actions stay pushed to the right edge at their
+ * own size, every button the same height.
  */
 /* Below 640px. */
 function usePhone() {
@@ -191,24 +192,15 @@ function StandInIcon({ children }: { children: React.ReactNode }) {
   )
 }
 
-/* Lays every possible text in one grid cell and shows only the active one,
-   so the box is always as wide as the longest text. */
+/* Shows the text in use, so the field is as wide as that text and no wider (owner, 11/30/2026: a
+   dropdown is the minimum it can be; the free room on the row is then shared evenly). Opening the
+   dropdown never changes the width; picking a choice resizes the field to the new text. */
 function StableLabel({ items, active }: { items: Array<{ key: string; node: React.ReactNode }>; active: string }) {
-  // Nothing on the bar moves when a choice is made: the field is as wide as its widest choice from the
-  // start (up to the field's limit), so picking another never changes its width. Every choice is laid in
-  // the same spot; only the one in use shows.
-  const current = items.some((item) => item.key === active) ? active : items[0]?.key
+  const current = items.find((item) => item.key === active) ?? items[0]
+  if (!current) return null
   return (
-    <span data-toolbar-label="" className="grid min-w-0 overflow-hidden text-left">
-      {items.map((item) => (
-        <span
-          key={item.key}
-          aria-hidden={item.key === current ? undefined : true}
-          className={cn("col-start-1 row-start-1 flex min-w-0 items-center gap-2", item.key !== current && "invisible")}
-        >
-          <span className="min-w-0 truncate">{item.node}</span>
-        </span>
-      ))}
+    <span data-toolbar-label="" className="flex min-w-0 items-center gap-2 overflow-hidden text-left">
+      <span className="min-w-0 truncate">{current.node}</span>
     </span>
   )
 }
@@ -218,19 +210,13 @@ function Dot({ color }: { color?: string }) {
   return <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: color }} />
 }
 
-/* Every dropdown trigger on the toolbar follows one rule: same height, and as
-   small as it can be. A single-choice field is sized to its longest choice so it
-   never jumps; a multi-choice field is sized to its short states ("All",
-   "N selected") and grows only while exactly one value is picked, never to its
-   longest option name (owner, 11/25/2026). Never wider than 15rem (no cap when
-   the toolbar wraps and each row is stretched to full width). Longer text is
-   cut with "…". */
-// A dropdown is as wide as its widest choice, up to 12rem, so a pick never moves it (a choice longer than
-// that is cut with "..." on the button and read in full in the list); when the row runs short of room it
-// gives way (down to 7rem) before the bar wraps onto a second row (owner, 11/30/2026: a bar wraps for no
-// reason while its dropdowns hold room they do not use, and a Status dropdown sized to its longest
-// status is far too wide for "All").
-const triggerClass = "min-w-28 max-w-48 shrink gap-2 overflow-hidden font-normal in-data-wrapped:max-w-none"
+/* Every dropdown trigger on the toolbar follows one rule (owner, 11/30/2026): same height, and as
+   small as it can be, which is the text it shows right now ("Agent: All" is as wide as "Agent: All",
+   not as wide as the longest agent). A dropdown that shows more gets more. Then the free room on the
+   row is shared out evenly: every dropdown grows by the same amount (the Toolbar's grow rule), so a
+   row never ends in empty space and no dropdown holds room it does not use while another is cut.
+   When a row runs short the dropdowns give way together, down to 7rem, with "…". No cap. */
+const triggerClass = "min-w-28 shrink gap-2 overflow-hidden font-normal"
 
 /* ---------- Views ---------- */
 
@@ -463,7 +449,7 @@ function ToolbarTabs({
         !dropdown && "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         // A small basis: a flex row wraps on the parts' asked-for sizes, never on what they shrink to, so the
         // tabs ask for little and then take the free room on their row (owner, 11/30/2026: no needless wrap).
-        stretch && !dropdown ? "flex-[999_1_10rem]" : "shrink-0",
+        stretch && !dropdown ? "flex-[999_1_10rem]" : dropdown ? "min-w-28 flex-[1_1_auto]" : "shrink-0",
         className,
       )}
     >
@@ -486,6 +472,7 @@ function ToolbarTabs({
                 node: (
                   <>
                     {tab.label}
+                    {tab.count != null ? " " : null}
                     <Count value={tab.count} />
                     {tab.dot ? <span aria-label="Unread" className="size-1.5 shrink-0 rounded-full bg-red-500" /> : null}
                   </>
@@ -2416,11 +2403,12 @@ function ExportEmailDialog({
 
 /* ---------- Actions ---------- */
 
+/** Buttons pinned to the right edge. Every one is the same height as Export (owner, 11/30/2026). */
 function ToolbarActions({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="toolbar-actions"
-      className={cn("ml-auto flex shrink-0 flex-wrap items-center gap-2", className)}
+      className={cn("ml-auto flex shrink-0 flex-wrap items-center gap-2 [&_[data-slot=button]]:h-9 [&_[data-slot=button]]:text-sm", className)}
       {...props}
     />
   )

@@ -82,6 +82,7 @@ The library is the only place shadcn lives. Apps never run `shadcn init` or `sha
 | DropdownMenu | Items, checkbox items, radio items, submenus |
 | ContextMenu | Right-click menu: items, labels, separators, submenus |
 | Dialog | Modal with header, footer, and close button |
+| UploadDialog | The one way files get into an app: a modal with a drop zone (drop anywhere on it, or browse), several files at a time, each with its size, a progress bar, Uploaded or the error with Retry and Remove, Cancel while anything is going up, and a count in the footer. `accept` and `maxBytes` refuse the wrong files before they queue; three go up at a time. The app passes `upload(file, { onProgress, signal })`, usually `uploadWithProgress(url, formData, handlers)`, the XMLHttpRequest helper that reports progress and cancels. Open it from a `size="lg"` button so it matches Export on a toolbar. |
 | Calendar, Popover | Building blocks for the date picker. The month and year in the caption open lists (100 years back, 10 ahead by default). |
 | Toggle, ToggleGroup | Single toggle or a segmented group |
 

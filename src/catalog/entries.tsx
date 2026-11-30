@@ -29,6 +29,7 @@ import { SimplyFundingList } from "./list-sample"
 import { SimplyFundingReport } from "./report-sample"
 import { SimpleCheckboxDemo, SplashCheckboxDemo } from "./checkbox-samples"
 import { ListBuilder } from "./list-builder"
+import { UploadDialogDemo } from "./upload-sample"
 
 export type CatalogExample = { name: string; render: () => ReactNode; minHeight?: number }
 export type CatalogEntry = { id: string; name: string; examples: CatalogExample[] }
@@ -414,6 +415,11 @@ export const catalog: CatalogEntry[] = [
         minHeight: 900,
       },
     ],
+  },
+  {
+    id: "upload",
+    name: "Upload",
+    examples: [{ name: "UploadDialog: drop several files, watch each one go up, retry a failure (pretend server)", render: () => <UploadDialogDemo />, minHeight: 200 }],
   },
   {
     id: "toolbar",

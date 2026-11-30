@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils"
 /*
  * StatStrip: the headline numbers above a list (owner, 11/25/2026). Closed, it is one thin row with
  * each title and value side by side, so it takes almost no height; open, each number is a tile.
- * Clicking the row or the tiny arrow at its top right folds it. It starts closed.
+ * Clicking the row or the tiny arrow at its top right folds it. It starts closed. Closed, the numbers
+ * sit in the same even columns as the tiles, so the two states line up.
  *
  * A number with `onClick` opens the rows behind it (owner, 11/27/2026: every aggregate on a report
  * is clickable): it is a button in the row and in the tiles, and clicking it never folds the strip.
@@ -110,7 +111,9 @@ function StatStrip({
               setOpen(true)
             }
           }}
-          className="flex cursor-pointer flex-wrap items-center justify-between gap-x-6 gap-y-1 px-3 py-1.5 pr-8 text-[13px] outline-none"
+          // The same columns as the open tiles, so a strip that closes onto three rows is three rows of aligned
+          // columns (owner, 11/30/2026), never a ragged wrap.
+          className="grid cursor-pointer grid-cols-2 gap-x-6 gap-y-1 px-3 py-1.5 pr-8 text-[13px] outline-none sm:grid-cols-3 md:grid-cols-5"
         >
           {items.map((item) =>
             item.onClick ? (
