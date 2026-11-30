@@ -1,5 +1,19 @@
 # @nateadmin/ui
 
+## 0.27.0
+
+### Minor Changes
+
+- e54221a: UploadDialog: the one way files get into an app. A button opens a modal with a drop zone (drop anywhere on the dialog, or browse), several files at a time, each with its size, a progress bar, Uploaded or the error with Retry and Remove, a Cancel while anything is going up, and a count in the footer. Files are checked against `accept` and `maxBytes` before they queue; three go up at a time. `uploadWithProgress(url, formData, handlers)` is the matching request helper (XMLHttpRequest, so the bar moves, with cancel and timeout).
+
+### Patch Changes
+
+- cdaffb5: The Toolbar's grow rule no longer keys on aria-hidden (a spacer is `data-toolbar-spacer`): an open popup marks every other part aria-hidden, which handed the open picker all the free room and moved the bar on every click. Nothing on the bar changes width when a part opens.
+- e54221a: Toolbar: every dropdown is as wide as the text it shows ("Agent: All", not the longest agent), a dropdown that shows more gets more, and the free room on a row is then shared evenly among them, so none is cut while another holds room it does not use; the tabs, once a dropdown, follow the same rule. Every button in ToolbarActions is the Export button's height. StatStrip: the closed strip lays its numbers in the same even columns as the open tiles, so three rows closed are three rows of aligned columns.
+- b1b4f46: DataList: `rowBand` puts a sum row (a subtotal, a total, a net) on a muted band in bold, so a report built on the list reads as a report: the lines are items, the bands are what they add up to.
+- e0d76fb: Toolbar dropdowns cap at 12rem (a Status field sized to its longest status was far too wide for "All"). ToolbarTabs gives one answer per page: the same tabs on different bars remember the most room any bar needed, and a page can pass `collapseBelow` (the inside width its widest bar needs) so every tab shows tabs or the dropdown alike from the first load on.
+- e2a2cbb: Toolbar: the tabs ask for a small basis and take the free room on their row, so a bar with tabs, filters and Export no longer wraps onto a second row when it fits; a dropdown gives way (down to 7rem, text cut) when a row is short.
+
 ## 0.26.0
 
 ### Minor Changes
