@@ -203,7 +203,7 @@ function StableLabel({ items, active }: { items: Array<{ key: string; node: Reac
           aria-hidden={item.key === current ? undefined : true}
           className={cn("col-start-1 row-start-1 flex min-w-0 items-center gap-2", item.key !== current && "invisible")}
         >
-          {item.node}
+          <span className="min-w-0 truncate">{item.node}</span>
         </span>
       ))}
     </span>
@@ -222,7 +222,10 @@ function Dot({ color }: { color?: string }) {
    longest option name (owner, 11/25/2026). Never wider than 15rem (no cap when
    the toolbar wraps and each row is stretched to full width). Longer text is
    cut with "…". */
-const triggerClass = "min-w-0 max-w-60 shrink-0 gap-2 font-normal in-data-wrapped:max-w-none"
+// A dropdown is as wide as its widest choice, up to 15rem, so a pick never moves it; when the row runs
+// short of room it gives way (down to 7rem, its text cut with "...") before the bar wraps onto a second
+// row (owner, 11/30/2026: a bar wraps for no reason while its dropdowns hold room they do not use).
+const triggerClass = "min-w-28 max-w-60 shrink gap-2 overflow-hidden font-normal in-data-wrapped:max-w-none"
 
 /* ---------- Views ---------- */
 
