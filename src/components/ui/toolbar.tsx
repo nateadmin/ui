@@ -222,10 +222,12 @@ function Dot({ color }: { color?: string }) {
    longest option name (owner, 11/25/2026). Never wider than 15rem (no cap when
    the toolbar wraps and each row is stretched to full width). Longer text is
    cut with "…". */
-// A dropdown is as wide as its widest choice, up to 15rem, so a pick never moves it; when the row runs
-// short of room it gives way (down to 7rem, its text cut with "...") before the bar wraps onto a second
-// row (owner, 11/30/2026: a bar wraps for no reason while its dropdowns hold room they do not use).
-const triggerClass = "min-w-28 max-w-60 shrink gap-2 overflow-hidden font-normal in-data-wrapped:max-w-none"
+// A dropdown is as wide as its widest choice, up to 12rem, so a pick never moves it (a choice longer than
+// that is cut with "..." on the button and read in full in the list); when the row runs short of room it
+// gives way (down to 7rem) before the bar wraps onto a second row (owner, 11/30/2026: a bar wraps for no
+// reason while its dropdowns hold room they do not use, and a Status dropdown sized to its longest
+// status is far too wide for "All").
+const triggerClass = "min-w-28 max-w-48 shrink gap-2 overflow-hidden font-normal in-data-wrapped:max-w-none"
 
 /* ---------- Views ---------- */
 
@@ -347,6 +349,9 @@ type ToolbarTab = {
   dot?: boolean
 }
 
+/* The most room a set of tabs (by their values) has needed on any bar, kept while the page is open. */
+const tabsRoomNeeded = new Map<string, number>()
+
 /** Tabs that filter the list by status, like Active, Monitor, Defaulted. Unlike views,
     they stay tabs at any number. When the row of tabs is wider than the whole toolbar (a
     small screen), it turns into a dropdown with the same choices (owner, 11/25/2026). */
@@ -369,11 +374,15 @@ function ToolbarTabs({
   const ref = React.useRef<HTMLDivElement>(null)
   const probe = React.useRef<HTMLDivElement>(null)
   const [dropdown, setDropdown] = React.useState(false)
+  const groupKey = tabs.map((tab) => tab.value).join("\u0000")
 
   // The tabs' natural width (a hidden copy that is always laid out) against the room left on the bar
   // once the other parts have their own width: when the tabs and the filters would not fit on one row,
   // the tabs become a dropdown (owner, 11/25/2026). The other parts are read with their growth off,
   // since they grow into whatever the tabs leave, which would make the answer depend on itself.
+  // One answer for the whole page: the same tabs on different bars (each tab of a page has its own bar
+  // with its own filters) remember the most room any of those bars needed, so when one tab's bar needs
+  // the dropdown every tab shows the dropdown, instead of tabs here and a dropdown there (owner, 11/30/2026).
   const measure = React.useCallback(() => {
     const self = ref.current
     const bar = self?.closest<HTMLElement>("[data-slot=toolbar]")
@@ -391,8 +400,11 @@ function ToolbarTabs({
     others.forEach((el, i) => {
       el.style.flexGrow = grown[i] ?? ""
     })
-    setDropdown(copy.scrollWidth + used + gap * others.length > inner)
-  }, [])
+    const needed = copy.scrollWidth + used + gap * others.length
+    const widest = Math.max(needed, tabsRoomNeeded.get(groupKey) ?? 0)
+    tabsRoomNeeded.set(groupKey, widest)
+    setDropdown(widest > inner)
+  }, [groupKey])
   React.useLayoutEffect(measure)
   React.useEffect(() => {
     const bar = ref.current?.closest<HTMLElement>("[data-slot=toolbar]")
