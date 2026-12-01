@@ -144,6 +144,11 @@ type DataListProps<T> = {
    * (owner, 11/30/2026): the lines are items, the bands are what they add up to.
    */
   rowBand?: (row: T) => boolean
+  /**
+   * The row the person just came back from (owner, 12/01/2026): it keeps the hover shade so they see
+   * where they were. Every row also carries data-row-id, so a page can scroll it into view.
+   */
+  rowVisited?: (row: T) => boolean
   /** Right-click menu for the selected rows (ContextMenu items). */
   bulkMenu?: (ids: string[]) => React.ReactNode
 
@@ -410,6 +415,7 @@ function DataList<T>({
   defaultOpen = false,
   rowMuted,
   rowBand,
+  rowVisited,
   bulkMenu,
   density = "default",
   headerStyle = "default",
@@ -652,6 +658,7 @@ function DataList<T>({
     const open = expanded.includes(id)
     const muted = rowMuted?.(row) ?? false
     const band = rowBand?.(row) ?? false
+    const visited = rowVisited?.(row) ?? false
     const clickable = !!onRowClick
     return (
       <div
@@ -661,8 +668,10 @@ function DataList<T>({
         aria-selected={selectable && !sub ? on : undefined}
         aria-expanded={renderExpanded ? open : hasKids ? kidsOpen : undefined}
         data-state={on ? "selected" : undefined}
+        data-row-id={id}
         data-sub={sub ? "" : undefined}
         data-band={band ? "" : undefined}
+        data-visited={visited ? "" : undefined}
         tabIndex={clickable ? 0 : undefined}
         onClick={clickable ? () => onRowClick(row) : undefined}
         onKeyDown={
@@ -684,6 +693,8 @@ function DataList<T>({
           clickable && "cursor-pointer",
           // A sum row: the muted band and bold figures a report gives its subtotals and totals.
           band && "bg-muted/60 font-semibold hover:bg-muted/80",
+          // The row the person just left: the hover shade, kept.
+          visited && !band && "bg-muted/30",
           // A sub-row: a shade darker, so the parent reads as the line that speaks for it, with the
           // tree guide a sidebar draws for its sub-items: a line down from the parent and a tick in.
           sub && "bg-muted/20 hover:bg-muted/40",
