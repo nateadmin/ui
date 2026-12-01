@@ -88,7 +88,7 @@ function EmailInput({
                 onValueChange(value.filter((v) => v !== email))
                 inputRef.current?.focus()
               }}
-              className="hover:bg-foreground/10 flex size-4 cursor-pointer items-center justify-center rounded"
+              className="hover:bg-accent hover:text-accent-foreground text-muted-foreground flex size-5 cursor-pointer items-center justify-center rounded-md outline-none sf-focus"
             >
               <XIcon className="size-3" />
             </button>

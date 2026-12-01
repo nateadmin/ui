@@ -636,9 +636,25 @@ function ToolbarSearch({
   placeholder = "Search",
   "aria-label": ariaLabel,
   matches,
+  end,
   ...props
-}: React.ComponentProps<"input"> & { matches?: ToolbarSearchResults }) {
+}: React.ComponentProps<"input"> & {
+  matches?: ToolbarSearchResults
+  /** Shown inside the box before the clear X, for example "3 of 12" matches. */
+  end?: React.ReactNode
+}) {
   const box = React.useRef<HTMLDivElement>(null)
+  const input = React.useRef<HTMLInputElement>(null)
+  // The browser's own clear button on a search field is not the library's X: it is hidden, and this one
+  // (the Dialog's close X) clears the box through the page's onChange (owner, 12/01/2026).
+  const clear = () => {
+    const el = input.current
+    if (!el) return
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+    setter?.call(el, "")
+    el.dispatchEvent(new Event("input", { bubbles: true }))
+    el.focus()
+  }
   const [dismissed, setDismissed] = React.useState(false)
   const hasText = typeof props.value === "string" ? props.value.trim().length > 0 : false
   const open = !!matches && hasText && !dismissed
@@ -665,11 +681,12 @@ function ToolbarSearch({
         className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
       />
       <Input
+        ref={input}
         type="search"
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
         aria-expanded={matches ? open : undefined}
-        className="h-9 pl-9"
+        className={cn("h-9 pl-9 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none", end ? "pr-24" : "pr-9")}
         onKeyDown={(e) => {
           if (e.key === "Escape") setDismissed(true)
           props.onKeyDown?.(e)
@@ -680,6 +697,16 @@ function ToolbarSearch({
         }}
         {...props}
       />
+      {hasText || end ? (
+        <span className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-1">
+          {end ? <span className="text-muted-foreground px-1 text-xs tabular-nums">{end}</span> : null}
+          {hasText ? (
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Clear search" onClick={clear}>
+              <XIcon aria-hidden="true" />
+            </Button>
+          ) : null}
+        </span>
+      ) : null}
       {open ? (
         <div
           data-slot="toolbar-search-results"
@@ -1515,14 +1542,9 @@ function ToolbarActiveFilters({
         >
           <span className="text-muted-foreground">{item.label}</span>
           <span className="font-medium">{item.value}</span>
-          <button
-            type="button"
-            onClick={item.onRemove}
-            aria-label={`Remove ${item.label} ${item.value}`}
-            className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground inline-flex size-5 items-center justify-center rounded outline-none sf-focus"
-          >
-            <XIcon aria-hidden="true" className="size-3.5" />
-          </button>
+          <Button type="button" variant="ghost" size="icon-xs" onClick={item.onRemove} aria-label={`Remove ${item.label} ${item.value}`} className="text-muted-foreground">
+            <XIcon aria-hidden="true" />
+          </Button>
         </span>
       ))}
       <button
