@@ -71,6 +71,13 @@ type DataListColumn<T> = {
   align?: "start" | "end" | "center"
   /** Clicks inside this cell don't open the row (inputs, dropdowns, buttons). */
   interactive?: boolean
+  /**
+   * "visible": the cell does not clip what spills past its column, and sits above its neighbours, so
+   * a control larger than the column (the splash checkbox's burst in a narrow CTE column) draws over
+   * the columns beside it instead of being cut (owner, 12/01/2026). The list still clips at its own
+   * edge, so a first or last column can lose a little there. Text columns keep their "..." cut.
+   */
+  overflow?: "visible"
   /** The column title sorts the list. Pair with sortValue for sortRows(). */
   sortable?: boolean
   sortValue?: (row: T) => string | number
@@ -537,7 +544,8 @@ function DataList<T>({
                 c.sortable ? (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none") : undefined
               }
               className={cn(
-                "flex min-w-0 items-center overflow-hidden whitespace-nowrap select-none",
+                "flex min-w-0 items-center whitespace-nowrap select-none",
+                c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
                 i === 0 && leadCount ? "gap-(--gap)" : alignClass(c.align),
               )}
             >
@@ -643,8 +651,9 @@ function DataList<T>({
               style={{ maxWidth: capOf(c as DataListColumn<never>) }}
               className={cn(
                 "min-w-0 whitespace-nowrap",
-                // Text columns cut what doesn't fit with "...". Other columns line their parts up in a row.
-                text ? "truncate" : "flex items-center gap-1.5 overflow-hidden",
+                // Text columns cut what doesn't fit with "...". Other columns line their parts up in a row,
+                // clipped at the column, unless the column asks to spill over its neighbours.
+                text ? "truncate" : c.overflow === "visible" ? "relative z-10 flex items-center gap-1.5 overflow-visible" : "flex items-center gap-1.5 overflow-hidden",
                 text && c.align === "end" && "text-right",
                 !text && alignClass(c.align),
                 lead && "flex-1",
