@@ -24,12 +24,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
  *
  * Columns line up with a CSS grid: every column sizes to its widest value and
  * the gap between columns is the same 24px everywhere. Text never wraps, so
- * every row keeps one height, and the list never scrolls sideways: when room
- * runs short, text columns squeeze and cut their text with "...", and once
- * they can't squeeze any further every row becomes a card. The list fills the
- * height its parent gives it; rows scroll inside their own window (no visible
- * scrollbar) with the column titles pinned on top, so the footer always stays
- * in view.
+ * every row keeps one height, and nothing is ever cut for want of room
+ * (owner, 12/01/2026): a column is never narrower than its widest rendered
+ * cell (a pill is wider than its text), and when the columns outgrow the
+ * window the list scrolls sideways instead of squeezing them. Only a text
+ * column past its own maxWidth is cut, with "...". The list fills the height
+ * its parent gives it; rows scroll inside their own window with the column
+ * titles pinned on top, so the footer always stays in view.
  *
  * Optional parts, each one prop: bulk select (round checkboxes, Shift+click
  * for a range), sortable column titles, a three-dot menu or a chevron at the
@@ -50,14 +51,14 @@ type DataListColumn<T> = {
   /**
    * "auto" (default): as wide as its widest value and never squeezed. Use it
    * for badges, numbers, dates, buttons and inline controls.
-   * "fit": text. As wide as its widest value up to maxWidth (14rem by default);
-   * when the list runs short of room it squeezes down to minWidth (6rem by
-   * default) and cuts the text with "...".
-   * "grow": text that takes free room up to maxWidth (24rem by default), and squeezes like "fit".
-   * Text never wraps, so every row keeps one height.
+   * "fit": text. As wide as its widest value up to maxWidth (14rem by default),
+   * past which the text is cut with "...".
+   * "grow": text, the same with a wider cap (24rem by default).
+   * Text never wraps, so every row keeps one height; the list scrolls sideways
+   * rather than squeeze a column.
    */
   width?: "auto" | "fit" | "grow"
-  /** Narrowest a "fit" or "grow" column gets before the list turns into cards. */
+  /** Kept for pages that set it; a column is never squeezed, so it has no effect. */
   minWidth?: string
   /** Widest the column gets. Every column has one: 14rem for "fit", 24rem for "grow", 20rem for "auto". */
   maxWidth?: string
@@ -165,11 +166,8 @@ const squeezes = (c: DataListColumn<never>) => c.width === "fit" || c.width === 
 /* A column without text(): as wide as its content up to its cap. No column ever takes the free room;
    the gaps share it evenly (owner rule, 11/25/2026). */
 function track(c: DataListColumn<never>, lead = "0px") {
-  const min = `calc(${c.minWidth ?? "6rem"} + ${lead})`
-  // minmax() takes no fit-content(): the cell itself is capped at maxWidth, so max-content stays under the cap.
-  if (c.width === "fit") return `minmax(min(${min}, calc(${c.maxWidth ?? "14rem"} + ${lead})), max-content)`
-  if (c.width === "grow") return `minmax(min(${min}, calc(${c.maxWidth ?? "24rem"} + ${lead})), max-content)`
-  return `fit-content(calc(${c.maxWidth ?? "20rem"} + ${lead}))`
+  const cap = c.maxWidth ?? (c.width === "grow" ? "24rem" : c.width === "fit" ? "14rem" : "20rem")
+  return `fit-content(calc(${cap} + ${lead}))`
 }
 
 /** Sorts rows with the sorted column's sortValue. Returns the rows as they are when nothing is sorted. */
@@ -366,10 +364,8 @@ function DataList<T>({
   void setOpenRows
 
   const desktop = React.useRef<HTMLDivElement>(null)
-  const mobile = React.useRef<HTMLUListElement>(null)
   React.useEffect(() => {
     desktop.current?.scrollTo({ top: 0 })
-    mobile.current?.scrollTo({ top: 0 })
   }, [scrollKey])
 
   /* Click selects one row. Shift+click selects (or clears) every row between
@@ -442,18 +438,22 @@ function DataList<T>({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapeKey])
+  /* What a column's rendered cells need beyond their measured text: a pill's padding and border, a
+     dot, an icon. Read from the cells on screen after every render and only ever grown, so a column
+     never cuts a cell (owner, 12/01/2026) and never moves back. A column that spills on purpose
+     (overflow: "visible") is left alone. */
+  const [extra, setExtra] = React.useState<Record<string, number>>({})
+  const extraRef = React.useRef(extra)
+  extraRef.current = extra
+  React.useLayoutEffect(() => {
+    setExtra({})
+  }, [shapeKey])
   const capOf = (c: DataListColumn<never>) => c.maxWidth ?? (c.width === "grow" ? "24rem" : c.width === "fit" ? "14rem" : "20rem")
   const fixedTrack = (c: DataListColumn<never>, lead: string) => {
     const w = widths[c.id]
     if (w == null) return track(c, lead)
-    const cap = capOf(c)
-    const size = `min(calc(${w}px + ${lead}), calc(${cap} + ${lead}))`
-    if (c.width === "fit" || c.width === "grow") {
-      const min = `calc(${c.minWidth ?? "6rem"} + ${lead})`
-      // Squeezes toward minWidth when room runs short; otherwise exactly its settled width.
-      return `minmax(min(${min}, ${size}), ${size})`
-    }
-    return size
+    // Exactly its settled width, capped; never squeezed below it.
+    return `min(calc(${w + (extra[c.id] ?? 0)}px + ${lead}), calc(${capOf(c)} + ${lead}))`
   }
   // The rows are padded 12px on each side, and a subgrid takes that out of its first and last track,
   // so those tracks carry the padding on top of their text (a name on the first column was cut by
@@ -467,49 +467,28 @@ function DataList<T>({
     ...(showEnd ? ["max-content"] : []),
   ].join(" ")
 
-  /* The list never scrolls sideways. As its box narrows: "fit" and "grow"
-     columns squeeze down to their minWidth, then the gap between columns
-     tightens from 24px to 12px, then every row turns into a card. Each step
-     remembers how wide the rows needed to be, so the list steps back up when
-     its box grows past that again. */
+  /* The list scrolls sideways once its columns outgrow the window (owner, 12/01/2026: nothing is ever
+     cut; scrolling right is fine). The scrollbar shows only then. */
   const root = React.useRef<HTMLDivElement>(null)
-  const table = React.useRef<HTMLDivElement>(null)
-  const [fit, setFit] = React.useState<"rows" | "tight" | "cards">("rows")
-  const fitRef = React.useRef(fit)
-  fitRef.current = fit
-  const need = React.useRef({ rows: 0, tight: 0 })
-  const stepDown = React.useCallback(() => {
-    const el = table.current
-    if (!el || el.scrollWidth <= el.clientWidth + 1) return false
-    if (fitRef.current === "rows") {
-      need.current.rows = el.scrollWidth
-      setFit("tight")
-    } else if (fitRef.current === "tight") {
-      need.current.tight = el.scrollWidth
-      setFit("cards")
-    }
-    return true
-  }, [])
-  const shape = `${columns.map((c) => c.id).join(",")}|${selectable}|${showEnd}|${!!renderExpanded}|${layout}|${density}`
+  const [wide, setWide] = React.useState(false)
   React.useLayoutEffect(() => {
-    setFit("rows")
-  }, [shape])
-  React.useLayoutEffect(() => {
-    stepDown()
-  })
-  React.useEffect(() => {
-    const box = root.current
-    if (!box) return
-    const ro = new ResizeObserver(() => {
-      if (stepDown()) return
-      const width = box.clientWidth
-      if (fitRef.current === "cards" && width >= need.current.tight) setFit("tight")
-      else if (fitRef.current === "tight" && width >= need.current.rows) setFit("rows")
+    const el = desktop.current
+    if (!el) return
+    const spill = new Map(columns.map((c) => [c.id, c.overflow === "visible"]))
+    const next = { ...extraRef.current }
+    let grew = false
+    el.querySelectorAll<HTMLElement>("[data-col]").forEach((cell) => {
+      const id = cell.dataset.col ?? ""
+      if (spill.get(id)) return
+      const over = cell.scrollWidth - cell.clientWidth
+      if (over > 0 && over > (next[id] ?? 0)) {
+        next[id] = over
+        grew = true
+      }
     })
-    ro.observe(box)
-    return () => ro.disconnect()
-  }, [stepDown])
-  const fits = fit !== "cards"
+    if (grew) setExtra(next)
+    setWide(el.scrollWidth > el.clientWidth + 1)
+  })
 
   const cards = layout === "cards"
   const caps = headerStyle === "caps"
@@ -645,6 +624,7 @@ function DataList<T>({
           const content = (
             <div
               role={lead ? undefined : "cell"}
+              data-col={c.id}
               data-sub-cell={sub && i === 0 ? "" : undefined}
               onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
               onKeyDown={c.interactive ? (e) => e.stopPropagation() : undefined}
@@ -732,12 +712,11 @@ function DataList<T>({
     <div
       role="table"
       aria-label={ariaLabel}
-      ref={table}
-      className={cn("grid w-full justify-between gap-x-(--gap)", cards && "gap-y-2")}
+      className={cn("grid w-max min-w-full justify-between gap-x-(--gap)", cards && "gap-y-2")}
       style={
         {
           gridTemplateColumns: template,
-          "--gap": fit === "tight" ? "0.75rem" : "1.5rem",
+          "--gap": "1.5rem",
           // Width of the select circle and expand arrow, each 1rem plus a gap.
           "--lead": `calc(${leadCount} * (1rem + var(--gap)))`,
         } as React.CSSProperties
@@ -771,13 +750,10 @@ function DataList<T>({
   )
 
   const windowClass = cn(
-    "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain select-auto",
-    hideScrollbar,
+    "min-h-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain select-auto",
+    wide ? "[scrollbar-width:thin]" : hideScrollbar,
     cards ? "" : "bg-card border-border/40 rounded-lg border",
   )
-
-  const primary = columns.find((c) => c.primary) ?? columns[0]
-  const rest = columns.filter((c) => c !== primary && !c.hideOnMobile)
 
   return (
     <div ref={root} data-slot="data-list" className={cn("flex h-full min-h-0 flex-col gap-3", className)}>
@@ -787,82 +763,7 @@ function DataList<T>({
         </div>
       ) : (
         <>
-          {/* Not enough room for the columns: one card per row. */}
-          {fits ? null : (
-            <ul
-              ref={mobile}
-              aria-label={ariaLabel}
-              className={cn(
-                "m-0 grid min-h-0 flex-1 list-none content-start gap-2 overflow-y-auto overscroll-contain p-0",
-                hideScrollbar,
-              )}
-            >
-              {rows.map((row) => {
-                const id = getRowId(row)
-                const muted = rowMuted?.(row) ?? false
-                const band = rowBand?.(row) ?? false
-                return (
-                  <li
-                    key={id}
-                    data-state={picked.includes(id) ? "selected" : undefined}
-                    data-band={band ? "" : undefined}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className={cn(
-                      "bg-card border-border/40 data-[state=selected]:bg-primary/5 rounded-lg border p-3 text-[13px]",
-                      onRowClick && "cursor-pointer",
-                      band && "bg-muted/60 font-semibold",
-                    )}
-                  >
-                    <div className="flex items-start gap-3">
-                      {selectable ? (
-                        <div className="pt-0.5">
-                          <ListCheckbox
-                            checked={picked.includes(id)}
-                            onToggle={(e) => toggle(id, e)}
-                            label="Select row"
-                          />
-                        </div>
-                      ) : null}
-                      <div className={cn("min-w-0 flex-1 font-medium break-words", muted && "opacity-50")}>
-                        {primary?.cell(row)}
-                      </div>
-                      {showEnd ? (
-                        <div className="-mt-1 -mr-1 shrink-0">
-                          {rowEnd === "menu" && rowMenu ? (
-                            (() => {
-                              const items = rowMenu(row)
-                              return items == null || items === false ? null : <RowMenu label="Row actions">{items}</RowMenu>
-                            })()
-                          ) : (
-                            <ChevronRightIcon aria-hidden="true" className="text-muted-foreground mt-1 size-4" />
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                    {rest.length > 0 ? (
-                      <dl className={cn("mt-2 flex flex-wrap gap-x-4 gap-y-2", muted && "opacity-50")}>
-                        {rest.map((c) => (
-                          <div
-                            key={c.id}
-                            className="min-w-0 max-w-full"
-                            onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
-                          >
-                            <dt className="text-muted-foreground text-[11px]">{c.header}</dt>
-                            <dd className="m-0 flex flex-wrap items-center gap-1.5">{c.cell(row)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : null}
-                    {renderExpanded ? (
-                      <div className="text-muted-foreground mt-2 border-t pt-2">{renderExpanded(row)}</div>
-                    ) : null}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-
-          {!fits ? null : bulkMenu ? (
+          {bulkMenu ? (
             <ContextMenu>
               <ContextMenuTrigger render={<div ref={desktop} className={windowClass} />}>{grid}</ContextMenuTrigger>
               <ContextMenuContent>{bulkMenu(picked)}</ContextMenuContent>
