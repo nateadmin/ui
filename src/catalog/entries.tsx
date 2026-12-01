@@ -25,7 +25,6 @@ import {
 } from "@/components/ui/toolbar"
 
 import { CustomizeMenu, CustomizeOption, CustomizeSwitch } from "@/components/ui/customize-menu"
-import { SimplyFundingList } from "./list-sample"
 import { SimplyFundingReport } from "./report-sample"
 import { SimpleCheckboxDemo, SplashCheckboxDemo } from "./checkbox-samples"
 import { ListBuilder } from "./list-builder"
@@ -377,16 +376,6 @@ export const catalog: CatalogEntry[] = [
     name: "List",
     examples: [
       { name: "Build a list: turn columns and parts on and off", render: () => <ListBuilder />, minHeight: 980 },
-      {
-        name: "Applications list, current layout (placeholder data)",
-        // The list fills the height it is given; here a 640px box stands in for the page.
-        render: () => (
-          <div className="h-[640px]">
-            <SimplyFundingList />
-          </div>
-        ),
-        minHeight: 640,
-      },
     ],
   },
   {
