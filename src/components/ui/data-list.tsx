@@ -29,8 +29,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
  * cell (a pill is wider than its text), and when the columns outgrow the
  * window the list scrolls sideways instead of squeezing them. Only a text
  * column past its own maxWidth is cut, with "...". The list fills the height
- * its parent gives it; rows scroll inside their own window with the column
- * titles pinned on top, so the footer always stays in view.
+ * its parent gives it; rows scroll inside their own window, both ways, with
+ * no visible scrollbar (a scrollbar that comes and goes would move the
+ * columns; layout-stability rule) and the column titles pinned on top, so
+ * the footer always stays in view.
  *
  * Optional parts, each one prop: bulk select (round checkboxes, Shift+click
  * for a range), sortable column titles, a three-dot menu or a chevron at the
@@ -468,9 +470,10 @@ function DataList<T>({
   ].join(" ")
 
   /* The list scrolls sideways once its columns outgrow the window (owner, 12/01/2026: nothing is ever
-     cut; scrolling right is fine). The scrollbar shows only then. */
+     cut; scrolling right is fine). No scrollbar is drawn on either axis: one that appears would take
+     room and shift the columns and rows (layout-stability rule), so the wheel, trackpad and keys
+     scroll it. */
   const root = React.useRef<HTMLDivElement>(null)
-  const [wide, setWide] = React.useState(false)
   React.useLayoutEffect(() => {
     const el = desktop.current
     if (!el) return
@@ -487,7 +490,6 @@ function DataList<T>({
       }
     })
     if (grew) setExtra(next)
-    setWide(el.scrollWidth > el.clientWidth + 1)
   })
 
   const cards = layout === "cards"
@@ -751,7 +753,7 @@ function DataList<T>({
 
   const windowClass = cn(
     "min-h-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain select-auto",
-    wide ? "[scrollbar-width:thin]" : hideScrollbar,
+    hideScrollbar,
     cards ? "" : "bg-card border-border/40 rounded-lg border",
   )
 
