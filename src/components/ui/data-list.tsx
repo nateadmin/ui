@@ -30,9 +30,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
  * window the list scrolls sideways instead of squeezing them. Only a text
  * column past its own maxWidth is cut, with "...". The list fills the height
  * its parent gives it; rows scroll inside their own window, both ways, with
- * no visible scrollbar (a scrollbar that comes and goes would move the
- * columns; layout-stability rule) and the column titles pinned on top, so
- * the footer always stays in view.
+ * the column titles pinned on top, so the footer always stays in view. The
+ * scrollbars are drawn over the window, taking no room, so nothing moves
+ * when one appears (layout-stability rule): the sideways bar on every list,
+ * the vertical bar only on a report (`scrollbars="both"`).
  *
  * Optional parts, each one prop: bulk select (round checkboxes, Shift+click
  * for a range), sortable column titles, a three-dot menu or a chevron at the
@@ -156,10 +157,83 @@ type DataListProps<T> = {
   empty?: React.ReactNode
   /** When this changes the list scrolls back to the top (new page, new sort). */
   scrollKey?: unknown
+  /**
+   * Which scrollbars are drawn over the window (owner, 12/01/2026). "horizontal" (default): only the
+   * sideways bar, when the columns outgrow the window; a list hides its vertical bar. "both": a
+   * vertical bar too, for a report. Neither takes room, so nothing moves when one appears.
+   */
+  scrollbars?: "horizontal" | "both"
   className?: string
 }
 
 const hideScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+
+/**
+ * A scrollbar drawn over a scroll window instead of the native one, so it takes no room and nothing
+ * moves when it appears (layout-stability rule). Shown only while the window can scroll on its axis;
+ * the thumb follows the scroll and can be dragged.
+ */
+function OverlayScrollbar({ target, axis }: { target: React.RefObject<HTMLDivElement | null>; axis: "x" | "y" }) {
+  const [thumb, setThumb] = React.useState<{ size: number; offset: number } | null>(null)
+  React.useEffect(() => {
+    const el = target.current
+    if (!el) return
+    const update = () => {
+      const total = axis === "x" ? el.scrollWidth : el.scrollHeight
+      const view = axis === "x" ? el.clientWidth : el.clientHeight
+      const pos = axis === "x" ? el.scrollLeft : el.scrollTop
+      if (total <= view + 1) {
+        setThumb(null)
+        return
+      }
+      const size = Math.max(24, (view * view) / total)
+      setThumb({ size, offset: (pos / (total - view)) * (view - size) })
+    }
+    update()
+    el.addEventListener("scroll", update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    for (const kid of Array.from(el.children)) ro.observe(kid)
+    return () => {
+      el.removeEventListener("scroll", update)
+      ro.disconnect()
+    }
+  }, [target, axis])
+  if (!thumb) return null
+  const onPointerDown = (event: React.PointerEvent) => {
+    const el = target.current
+    if (!el) return
+    event.preventDefault()
+    const start = axis === "x" ? event.clientX : event.clientY
+    const startPos = axis === "x" ? el.scrollLeft : el.scrollTop
+    const total = axis === "x" ? el.scrollWidth : el.scrollHeight
+    const view = axis === "x" ? el.clientWidth : el.clientHeight
+    const ratio = (total - view) / Math.max(1, view - thumb.size)
+    const move = (ev: PointerEvent) => {
+      const delta = (axis === "x" ? ev.clientX : ev.clientY) - start
+      if (axis === "x") el.scrollLeft = startPos + delta * ratio
+      else el.scrollTop = startPos + delta * ratio
+    }
+    const up = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("pointer-events-none absolute z-20", axis === "x" ? "inset-x-0 bottom-0 h-2.5" : "inset-y-0 right-0 w-2.5")}
+    >
+      <div
+        onPointerDown={onPointerDown}
+        className="bg-foreground/25 hover:bg-foreground/40 pointer-events-auto absolute cursor-default rounded-full transition-colors"
+        style={axis === "x" ? { left: thumb.offset, width: thumb.size, top: 3, bottom: 3 } : { top: thumb.offset, height: thumb.size, left: 3, right: 3 }}
+      />
+    </div>
+  )
+}
 
 const squeezes = (c: DataListColumn<never>) => c.width === "fit" || c.width === "grow"
 
@@ -343,6 +417,7 @@ function DataList<T>({
   footer,
   empty = "Nothing to show.",
   scrollKey,
+  scrollbars = "horizontal",
   className,
 }: DataListProps<T>) {
   const selectable = !!onSelectedChange
@@ -765,16 +840,20 @@ function DataList<T>({
         </div>
       ) : (
         <>
-          {bulkMenu ? (
-            <ContextMenu>
-              <ContextMenuTrigger render={<div ref={desktop} className={windowClass} />}>{grid}</ContextMenuTrigger>
-              <ContextMenuContent>{bulkMenu(picked)}</ContextMenuContent>
-            </ContextMenu>
-          ) : (
-            <div ref={desktop} className={windowClass}>
-              {grid}
-            </div>
-          )}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {bulkMenu ? (
+              <ContextMenu>
+                <ContextMenuTrigger render={<div ref={desktop} className={windowClass} />}>{grid}</ContextMenuTrigger>
+                <ContextMenuContent>{bulkMenu(picked)}</ContextMenuContent>
+              </ContextMenu>
+            ) : (
+              <div ref={desktop} className={windowClass}>
+                {grid}
+              </div>
+            )}
+            <OverlayScrollbar target={desktop} axis="x" />
+            {scrollbars === "both" ? <OverlayScrollbar target={desktop} axis="y" /> : null}
+          </div>
         </>
       )}
       {footer}
