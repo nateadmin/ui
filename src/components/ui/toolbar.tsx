@@ -200,7 +200,10 @@ function StableLabel({ items, active }: { items: Array<{ key: string; node: Reac
   if (!current) return null
   return (
     <span data-toolbar-label="" className="flex min-w-0 items-center gap-2 overflow-hidden text-left">
-      <span className="min-w-0 truncate">{current.node}</span>
+      {/* A row, so an icon or a color dot sits beside the text, never above it. */}
+      <span className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap [&>*]:shrink-0">
+        {current.node}
+      </span>
     </span>
   )
 }

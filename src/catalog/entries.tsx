@@ -408,7 +408,7 @@ export const catalog: CatalogEntry[] = [
   {
     id: "upload",
     name: "Upload",
-    examples: [{ name: "UploadDialog: drop several files, watch each one go up, retry a failure (pretend server)", render: () => <UploadDialogDemo />, minHeight: 200 }],
+    examples: [{ name: "UploadDialog: drop several files, watch each one go up, retry a failure (pretend server)", render: () => <UploadDialogDemo />, minHeight: 640 }],
   },
   {
     id: "toolbar",

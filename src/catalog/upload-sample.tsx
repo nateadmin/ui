@@ -30,18 +30,17 @@ export function UploadDialogDemo() {
     <div className="flex flex-col items-start gap-3">
       <Button size="lg" onClick={() => setOpen(true)}>
         <UploadIcon data-icon="inline-start" aria-hidden="true" />
-        Upload PDF
+        Upload files
       </Button>
       <p className="text-sm text-muted-foreground">
-        {count ? `${count} file${count === 1 ? "" : "s"} uploaded so far.` : "Nothing uploaded yet. Drop PDFs on the dialog; name one \"fail.pdf\" to see an error."}
+        {count ? `${count} file${count === 1 ? "" : "s"} uploaded so far.` : "Nothing uploaded yet. Drop any type of file on the dialog; put \"fail\" in a file's name to see an error."}
       </p>
       <UploadDialog
         open={open}
         onOpenChange={setOpen}
-        title="Upload invoices"
-        description="Murray Law invoice PDFs. Each file is parsed as it lands."
-        dropLabel="Drop PDFs here or browse"
-        accept="application/pdf,.pdf"
+        title="Upload files"
+        description="Upload any type of file. Each one goes up as it lands."
+        dropLabel="Drop any type of file here or browse"
         maxBytes={25 * 1024 * 1024}
         upload={fakeUpload}
         onUploaded={() => setCount((n) => n + 1)}
