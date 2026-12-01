@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.28.1
+
+### Patch Changes
+
+- 140ac1a: Republish: the 0.28.0 package was built before the focus style, the close X and `rowVisited` landed on main, so this release carries them.
+
 ## 0.28.0
 
 ### Minor Changes
