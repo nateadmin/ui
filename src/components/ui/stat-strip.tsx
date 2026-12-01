@@ -66,7 +66,7 @@ function StatStrip({
         aria-expanded={open}
         aria-label={open ? "Collapse metrics" : "Expand metrics"}
         onClick={() => setOpen(!open)}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute top-1.5 right-1.5 z-10 flex size-5 cursor-pointer items-center justify-center rounded outline-none focus-visible:ring-2"
+        className="text-muted-foreground hover:text-foreground absolute top-1.5 right-1.5 z-10 flex size-5 cursor-pointer items-center justify-center rounded outline-none sf-focus"
       >
         <ChevronDownIcon aria-hidden="true" className={cn("size-3.5 transition-transform", open && "rotate-180")} />
       </button>
@@ -81,7 +81,7 @@ function StatStrip({
                 key={item.key}
                 type="button"
                 onClick={pick(item)}
-                className="bg-muted/30 hover:bg-muted/60 focus-visible:ring-ring/50 cursor-pointer rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2"
+                className="bg-muted/30 hover:bg-muted/60 cursor-pointer rounded-lg px-3 py-2 text-left outline-none sf-focus"
               >
                 <p className="text-muted-foreground m-0 text-xs font-medium">{item.label}</p>
                 <p className="m-0 mt-1 text-xl font-semibold tabular-nums md:text-2xl">
@@ -122,7 +122,7 @@ function StatStrip({
                 type="button"
                 onClick={pick(item)}
                 onKeyDown={(e) => e.stopPropagation()}
-                className="focus-visible:ring-ring/50 inline-flex cursor-pointer items-baseline gap-1.5 rounded whitespace-nowrap outline-none hover:underline focus-visible:ring-2"
+                className="inline-flex cursor-pointer items-baseline gap-1.5 rounded whitespace-nowrap outline-none hover:underline sf-focus"
               >
                 <span className="text-muted-foreground">{item.label}</span>
                 <span className="font-semibold tabular-nums">{item.value}</span>

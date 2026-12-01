@@ -61,7 +61,7 @@ function CalendarDropdown({ options = [], value, onChange, disabled, "aria-label
         disabled={disabled}
         aria-label={ariaLabel}
         data-slot="calendar-dropdown"
-        className="hover:bg-muted focus-visible:ring-ring/50 data-popup-open:bg-muted flex h-7 cursor-pointer items-center justify-center rounded-(--cell-radius) px-1.5 text-sm font-medium outline-none select-none focus-visible:ring-2"
+        className="hover:bg-muted data-popup-open:bg-muted flex h-7 cursor-pointer items-center justify-center rounded-(--cell-radius) px-1.5 text-sm font-medium outline-none select-none sf-focus"
       >
         {/* Every choice sits in one grid cell, so the button keeps one width. */}
         <span className="grid justify-items-center text-center">
@@ -189,7 +189,7 @@ function Calendar({
           defaultClassNames.dropdowns,
         ),
         dropdown_root: cn(
-          "has-focus:border-ring border-input has-focus:ring-ring/50 border has-focus:ring-3 relative rounded-(--cell-radius)",
+          "has- border-input has- border relative rounded-(--cell-radius) sf-focus-within",
           defaultClassNames.dropdown_root,
         ),
         dropdown: cn("absolute inset-0 bg-popover opacity-0", defaultClassNames.dropdown),

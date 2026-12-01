@@ -1387,7 +1387,7 @@ function ToolbarFilterDialog({
                   <button
                     type="button"
                     onClick={() => onValuesChange({ ...values, [group.id]: [] })}
-                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 cursor-pointer rounded px-1 text-xs font-normal outline-none focus-visible:ring-2"
+                    className="text-muted-foreground hover:text-foreground cursor-pointer rounded px-1 text-xs font-normal outline-none sf-focus"
                     aria-label={`${allByDefault(group) ? "Select all" : "Clear"} ${group.label}`}
                   >
                     {allByDefault(group) ? "Select all" : "Clear"}
@@ -1436,7 +1436,7 @@ function ToolbarFilterDialog({
                   <button
                     type="button"
                     onClick={() => onConditionsChange!({})}
-                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 cursor-pointer rounded px-1 text-xs font-normal outline-none focus-visible:ring-2"
+                    className="text-muted-foreground hover:text-foreground cursor-pointer rounded px-1 text-xs font-normal outline-none sf-focus"
                     aria-label="Clear Column filters"
                   >
                     Clear
@@ -1519,7 +1519,7 @@ function ToolbarActiveFilters({
             type="button"
             onClick={item.onRemove}
             aria-label={`Remove ${item.label} ${item.value}`}
-            className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring/50 inline-flex size-5 items-center justify-center rounded outline-none focus-visible:ring-2"
+            className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground inline-flex size-5 items-center justify-center rounded outline-none sf-focus"
           >
             <XIcon aria-hidden="true" className="size-3.5" />
           </button>
@@ -1528,7 +1528,7 @@ function ToolbarActiveFilters({
       <button
         type="button"
         onClick={onClearAll}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 h-7 rounded-md px-1.5 text-sm outline-none hover:underline focus-visible:ring-2"
+        className="text-muted-foreground hover:text-foreground h-7 rounded-md px-1.5 text-sm outline-none hover:underline sf-focus"
       >
         Clear all
       </button>
@@ -1845,7 +1845,7 @@ function ToolbarReportLibrary({
 
   const tile = (on: boolean) =>
     cn(
-      "border-border bg-background hover:bg-muted focus-visible:ring-ring/50 relative flex min-h-12 w-full cursor-pointer items-center rounded-lg border px-2.5 py-2 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-3",
+      "border-border bg-background hover:bg-muted relative flex min-h-12 w-full cursor-pointer items-center rounded-lg border px-2.5 py-2 text-left text-sm font-medium transition-colors outline-none sf-focus",
       on && "border-foreground bg-foreground text-background hover:bg-foreground/90",
     )
 
@@ -1916,7 +1916,7 @@ function ToolbarReportLibrary({
                       onFocus={() => setCategory(c.id)}
                       onClick={() => setCategory(c.id)}
                       className={cn(
-                        "hover:bg-muted focus-visible:ring-ring/50 min-w-0 flex-1 cursor-pointer truncate rounded-md px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-3",
+                        "hover:bg-muted min-w-0 flex-1 cursor-pointer truncate rounded-md px-2 py-1.5 text-left text-sm outline-none sf-focus",
                         c.id === category && "bg-muted text-foreground font-medium",
                       )}
                     >
@@ -1977,7 +1977,7 @@ function ToolbarReportLibrary({
                           <DropdownMenuTrigger
                             aria-label={`${r.name} options`}
                             className={cn(
-                              "absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-2",
+                              "absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md outline-none sf-focus",
                               r.id === activeId
                                 ? "text-background/70 hover:bg-background/15 hover:text-background data-popup-open:bg-background/15"
                                 : "text-muted-foreground hover:bg-foreground/10 hover:text-foreground data-popup-open:bg-foreground/10",
@@ -2366,7 +2366,7 @@ function ExportEmailDialog({
                     role="radio"
                     aria-checked={format === f.value}
                     onClick={() => setFormat(f.value)}
-                    className="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground focus-visible:ring-ring/50 h-7 cursor-pointer rounded px-3 text-sm outline-none focus-visible:ring-2 aria-checked:shadow-sm"
+                    className="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground h-7 cursor-pointer rounded px-3 text-sm outline-none aria-checked:shadow-sm sf-focus"
                   >
                     {f.label}
                   </button>
@@ -2383,7 +2383,7 @@ function ExportEmailDialog({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={3}
-              className="border-input dark:bg-input/30 placeholder:text-muted-foreground min-h-20 w-full resize-y rounded-lg border bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:shadow-[0_0_0_2px_color-mix(in_oklch,var(--foreground)_8%,transparent),0_0_5px_color-mix(in_oklch,var(--foreground)_12%,transparent)]"
+              className="border-input dark:bg-input/30 placeholder:text-muted-foreground min-h-20 w-full resize-y rounded-lg border bg-transparent px-2.5 py-2 text-sm outline-none sf-focus"
             />
           </div>
           {error ? (

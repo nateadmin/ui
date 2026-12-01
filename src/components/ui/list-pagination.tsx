@@ -125,7 +125,7 @@ function PageField({
           }
         }}
         style={{ width }}
-        className="border-input text-foreground focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 h-8 rounded-md border bg-transparent text-center text-[12px] outline-none focus-visible:ring-3"
+        className="border-input text-foreground dark:bg-input/30 h-8 rounded-md border bg-transparent text-center text-[12px] outline-none sf-focus"
       />
       {/* On the narrowest phones the page total gives way so the footer stays on one row. */}
       <span className="max-[359px]:hidden">of {fmt(pageCount)}</span>

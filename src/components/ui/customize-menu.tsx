@@ -157,7 +157,7 @@ function CustomizeMenu<K extends string>({
                     setQuery("")
                     onSectionChange?.(x.key)
                   }}
-                  className="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground focus-visible:ring-ring/50 h-7 flex-1 cursor-pointer rounded px-3 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-2 aria-checked:shadow-sm"
+                  className="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground h-7 flex-1 cursor-pointer rounded px-3 text-xs font-medium whitespace-nowrap outline-none aria-checked:shadow-sm sf-focus"
                 >
                   {x.label}
                 </button>
@@ -364,7 +364,7 @@ function CustomizeOption<V extends string>({
             role="radio"
             aria-checked={value === o.value}
             onClick={() => onValueChange(o.value)}
-            className="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground focus-visible:ring-ring/50 h-6 cursor-pointer rounded px-2 text-xs whitespace-nowrap outline-none focus-visible:ring-2 aria-checked:shadow-sm"
+            className="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground h-6 cursor-pointer rounded px-2 text-xs whitespace-nowrap outline-none aria-checked:shadow-sm sf-focus"
           >
             {o.label}
           </button>
@@ -390,7 +390,7 @@ function CustomizeSwitch({
       role="switch"
       aria-checked={checked}
       onClick={() => onCheckedChange(!checked)}
-      className="group focus-visible:ring-ring/50 flex cursor-pointer items-center justify-between gap-4 rounded text-left outline-none focus-visible:ring-2"
+      className="group flex cursor-pointer items-center justify-between gap-4 rounded text-left outline-none sf-focus"
     >
       <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">{label}</span>
       <span

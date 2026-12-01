@@ -177,3 +177,24 @@
     scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
   }
 }
+
+/*
+ * The one focus style for every control (owner, 12/01/2026): the soft glow the Input got on
+ * 11/17/2026 (a 2px tint of the text color at 8% plus a 5px blur at 12%), no border change and no
+ * thick ring. Every button, field, toggle, chip and row in the library and in the apps carries
+ * `sf-focus`; a wrapper that lights up when a field inside it has focus carries `sf-focus-within`.
+ */
+.sf-focus:focus-visible,
+.sf-focus-within:focus-within {
+  outline: none;
+  box-shadow:
+    0 0 0 2px color-mix(in oklch, var(--foreground) 8%, transparent),
+    0 0 5px color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+.sf-cte input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px color-mix(in oklch, var(--foreground) 8%, transparent),
+    0 0 5px color-mix(in oklch, var(--foreground) 12%, transparent);
+}

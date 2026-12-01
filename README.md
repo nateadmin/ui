@@ -71,6 +71,7 @@ The library is the only place shadcn lives. Apps never run `shadcn init` or `sha
 | DatePicker | Calendar in a popover, shows mm/dd/yyyy, optional label and min/max. The date can be typed (DateInput, also exported). |
 | DateRangePicker | One field for a start and end date. Opens two months side by side (one on phones), like an airline site: first click sets the start, second the end, hover previews the range. Optional `presets` add a Period dropdown at the top. Start and End can be typed (mm/dd/yyyy; slashes fill in). |
 | Button | Variants: default, outline, secondary, ghost, destructive, link |
+| Focus (every control) | One focus style, the class `sf-focus` from components.css: a soft glow in the text color, no border change and no thick ring. Every library control carries it; put it on any control an app builds itself (never a Tailwind `focus-visible:ring-*` or outline). `sf-focus-within` lights a wrapper when a field inside it has focus. |
 | Input | Text input |
 | Table | Table primitives: header, body, row, head, cell, footer, caption |
 | ListTextarea | Notes field in a row, as on the Sales Deals table: 64px tall, full column width, drag the corner to make it taller, saved when you leave it, locked while `saving`, 4,000 characters max. Column needs `interactive: true`. |

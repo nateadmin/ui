@@ -347,7 +347,7 @@ function UploadDialog({
           data-over={over || undefined}
           className={cn(
             "flex min-h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-border px-4 py-6 text-center text-sm transition-colors outline-none",
-            "hover:border-primary/60 hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3",
+            "hover:border-primary/60 hover:bg-muted/40 sf-focus",
             "data-over:border-primary data-over:bg-primary/5",
           )}
           onClick={() => inputRef.current?.click()}

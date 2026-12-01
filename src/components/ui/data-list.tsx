@@ -285,7 +285,7 @@ function ListCheckbox({
         e.stopPropagation()
         onToggle(e)
       }}
-      className="focus-visible:ring-ring/50 relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none before:absolute before:-inset-2.5 focus-visible:ring-3"
+      className="relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none before:absolute before:-inset-2.5 sf-focus"
     >
       <span
         aria-hidden="true"
@@ -619,7 +619,7 @@ function DataList<T>({
                   type="button"
                   onClick={() => sortBy(c.id)}
                   className={cn(
-                    "hover:text-foreground focus-visible:ring-ring/50 -mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 outline-none focus-visible:ring-2",
+                    "hover:text-foreground -mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 outline-none sf-focus",
                     // Buttons don't take text-transform from their parent, so CAPS is set here too.
                     caps && "uppercase",
                     active ? "text-foreground" : "text-muted-foreground",
@@ -736,7 +736,7 @@ function DataList<T>({
                       e.stopPropagation()
                       toggleExpanded(id)
                     }}
-                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -m-1 flex size-6 cursor-pointer items-center justify-center rounded outline-none focus-visible:ring-2"
+                    className="text-muted-foreground hover:text-foreground -m-1 flex size-6 cursor-pointer items-center justify-center rounded outline-none sf-focus"
                   >
                     <ChevronRightIcon className={cn("size-4 transition-transform", open && "rotate-90")} />
                   </button>
@@ -1052,7 +1052,7 @@ function ListTextarea({
       }}
       className={cn(
         "border-input dark:bg-input/30 placeholder:text-muted-foreground block min-h-16 w-full resize-y rounded-md border bg-transparent px-2 py-1 text-sm outline-none disabled:opacity-50",
-        "focus-visible:shadow-[0_0_0_2px_color-mix(in_oklch,var(--foreground)_8%,transparent),0_0_5px_color-mix(in_oklch,var(--foreground)_12%,transparent)]",
+        "sf-focus",
         className,
       )}
     />
