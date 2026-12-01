@@ -1,5 +1,17 @@
 # @nateadmin/ui
 
+## 0.28.0
+
+### Minor Changes
+
+- f8d24f4: DataList never cuts a cell for want of room (owner, 12/01/2026). A column is never narrower than its widest rendered cell: the list reads what each cell needs beyond its measured text (a pill's padding, a dot) after every render and only ever widens the column. Columns are never squeezed and rows never turn into cards; when the columns outgrow the window the list scrolls sideways. The scrollbars are drawn over the window and take no room, so nothing shifts when one appears: the sideways bar on every list, the vertical bar only with `scrollbars="both"` (reports). Only a text column past its own maxWidth is cut with "...". `minWidth` no longer has an effect.
+- cf85f94: One focus style for every control (owner, 12/01/2026): the Input's soft glow (a 2px tint of the text color at 8% plus a 5px blur at 12%, no border change, no thick ring) is now the `sf-focus` class in `components.css`, and every button, field, toggle, chip, row and menu item in the library carries it; `sf-focus-within` lights a wrapper when a field inside it has focus. Apps put `sf-focus` on their own controls instead of Tailwind focus rings or outlines.
+
+### Patch Changes
+
+- c616b95: One close X everywhere (owner, 12/01/2026): the Dialog's ghost X is the style for every X in the library. ToolbarSearch hides the browser's own clear button on a search field and draws that X, which clears the box through the page's onChange; it takes an `end` node shown before the X, for a match count. Filter chips and email chips use the same X.
+- 4eb7b19: DataList `rowVisited`: the row the person just came back from keeps the hover shade so they see where they were (owner, 12/01/2026). Every row carries `data-row-id`, so a page can scroll that row into view.
+
 ## 0.27.2
 
 ### Patch Changes
