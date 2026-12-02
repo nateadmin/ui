@@ -72,7 +72,7 @@ function StatStrip({
       </button>
       {open ? (
         <div
-          className="grid cursor-pointer grid-cols-2 gap-2 p-2 sm:grid-cols-3 md:grid-cols-5 md:gap-3"
+          className="grid cursor-pointer grid-cols-1 gap-2 p-2 sm:grid-cols-2 md:grid-cols-3 md:gap-3"
           onClick={() => setOpen(false)}
         >
           {items.map((item) =>
@@ -112,8 +112,9 @@ function StatStrip({
             }
           }}
           // The same columns as the open tiles, so a strip that closes onto three rows is three rows of aligned
-          // columns (owner, 11/30/2026), never a ragged wrap.
-          className="grid cursor-pointer grid-cols-2 gap-x-6 gap-y-1 px-3 py-1.5 pr-8 text-[13px] outline-none sm:grid-cols-3 md:grid-cols-5"
+          // columns (owner, 11/30/2026), never a ragged wrap. Never more than three to a row, and each cell
+          // clips its own text, so two numbers never run into each other (owner, 12/02/2026).
+          className="grid cursor-pointer grid-cols-1 gap-x-6 gap-y-1 px-3 py-1.5 pr-8 text-[13px] outline-none sm:grid-cols-2 md:grid-cols-3"
         >
           {items.map((item) =>
             item.onClick ? (
@@ -122,15 +123,15 @@ function StatStrip({
                 type="button"
                 onClick={pick(item)}
                 onKeyDown={(e) => e.stopPropagation()}
-                className="inline-flex cursor-pointer items-baseline gap-1.5 rounded whitespace-nowrap outline-none hover:underline sf-focus"
+                className="inline-flex min-w-0 cursor-pointer items-baseline gap-1.5 overflow-hidden rounded whitespace-nowrap outline-none hover:underline sf-focus"
               >
-                <span className="text-muted-foreground">{item.label}</span>
+                <span className="text-muted-foreground min-w-0 truncate">{item.label}</span>
                 <span className="font-semibold tabular-nums">{item.value}</span>
                 {item.count ? <span className="text-muted-foreground text-xs">({item.count.toLocaleString("en-US")})</span> : null}
               </button>
             ) : (
-              <span key={item.key} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-                <span className="text-muted-foreground">{item.label}</span>
+              <span key={item.key} className="inline-flex min-w-0 items-baseline gap-1.5 overflow-hidden whitespace-nowrap">
+                <span className="text-muted-foreground min-w-0 truncate">{item.label}</span>
                 <span className="font-semibold tabular-nums">{item.value}</span>
                 {item.count ? <span className="text-muted-foreground text-xs">({item.count.toLocaleString("en-US")})</span> : null}
               </span>
