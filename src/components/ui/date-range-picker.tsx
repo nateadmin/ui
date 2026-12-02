@@ -182,6 +182,7 @@ function DateSlot({
   active,
   onActivate,
   onType,
+  onEnter,
   inputRef,
   min,
   max,
@@ -192,6 +193,7 @@ function DateSlot({
   active: boolean
   onActivate: () => void
   onType: (date: Date | undefined) => void
+  onEnter?: () => void
   inputRef: React.Ref<HTMLInputElement>
   min?: Date
   max?: Date
@@ -214,6 +216,7 @@ function DateSlot({
         max={max}
         onFocus={onActivate}
         onValueChange={onType}
+        onEnter={onEnter}
         placeholder={hint ? formatDate(hint) : undefined}
         className={cn("text-[13px] sm:text-sm", date && "font-medium")}
       />
@@ -236,7 +239,12 @@ function DateRangePicker({
   className,
 }: {
   value: DateRange
-  /** Called once both dates are chosen, and when the range is cleared. */
+  /**
+   * Called when the picker closes with a complete range that differs from `value` (Done, a click
+   * outside, Enter), when a preset is picked, and when the range is cleared. Never while the person
+   * is still typing or clicking inside the popup (owner, 12/02/2026: the page used to refetch and
+   * redraw on every keystroke).
+   */
   onChange: (range: DateRange) => void
   min?: Date
   max?: Date
@@ -266,6 +274,13 @@ function DateRangePicker({
   const toRef = React.useRef<HTMLInputElement>(null)
   const months = useMonths()
 
+  /* The draft reaches the page only when the popup closes with a whole range that changed. */
+  const commit = (r: DateRange) => {
+    if (!r.from || !r.to) return
+    if (sameDay(r.from, value.from) && sameDay(r.to, value.to)) return
+    onChange(r)
+  }
+
   const openWith = (next: boolean) => {
     setOpen(next)
     if (next) {
@@ -275,6 +290,8 @@ function DateRangePicker({
       // A set range opens on its start. Otherwise the calendar ends on the data's last date, or today.
       const end = dataRange?.to ?? new Date()
       setMonth(value.from ?? new Date(end.getFullYear(), end.getMonth() - (months - 1), 1))
+    } else {
+      commit(draft)
     }
   }
 
@@ -292,11 +309,9 @@ function DateRangePicker({
       return
     }
     const keepEnd = draft.to && d <= draft.to ? draft.to : undefined
-    const next = { from: d, to: keepEnd }
-    setDraft(next)
+    setDraft({ from: d, to: keepEnd })
     setPicking("to")
     show(d)
-    if (keepEnd) onChange(next)
     // Typing goes on to the end date.
     requestAnimationFrame(() => toRef.current?.focus())
   }
@@ -311,9 +326,7 @@ function DateRangePicker({
       setDraft({ from: d, to: undefined })
       return
     }
-    const range = { from: draft.from, to: d }
-    setDraft(range)
-    onChange(range)
+    setDraft({ from: draft.from, to: d })
   }
 
   /* Picking the start moves on to the end. Once the end is picked it stays the
@@ -322,20 +335,16 @@ function DateRangePicker({
   const pick = (day: Date) => {
     if (picking === "from") {
       const keepEnd = draft.to && day <= draft.to ? draft.to : undefined
-      const next = { from: day, to: keepEnd }
-      setDraft(next)
+      setDraft({ from: day, to: keepEnd })
       setPicking("to")
-      if (keepEnd) onChange(next)
       return
     }
     if (!draft.from || day < draft.from) {
       setDraft({ from: day, to: undefined })
       return
     }
-    const range = { from: draft.from, to: day }
-    setDraft(range)
+    setDraft({ from: draft.from, to: day })
     setHover(undefined)
-    onChange(range)
   }
 
   const preview =
@@ -436,6 +445,7 @@ function DateRangePicker({
             active={picking === "to"}
             onActivate={() => setPicking("to")}
             onType={typeTo}
+            onEnter={() => openWith(false)}
             inputRef={toRef}
             min={min}
             max={max}
@@ -582,7 +592,7 @@ function DateRangePicker({
             >
               Clear
             </Button>
-            <Button size="sm" onClick={() => setOpen(false)}>
+            <Button size="sm" onClick={() => openWith(false)}>
               Done
             </Button>
           </div>

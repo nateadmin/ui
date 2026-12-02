@@ -91,7 +91,10 @@ function DateInput({
       onChange={(e) => {
         let next = e.target.value.replace(/[^0-9/.-]/g, "").slice(0, 10)
         // Typing forward, add the slash after the month and after the day.
-        if (next.length > text.length && (/^\d{2}$/.test(next) || /^\d{1,2}\/\d{2}$/.test(next))) next += "/"
+        // Typing forward (not deleting), add the slash after the month and after the day. The input event
+        // says which, so a date typed over a selected old one gets its slashes too (12/02/2026).
+        const inserting = String((e.nativeEvent as InputEvent).inputType || "").startsWith("insert")
+        if (inserting && (/^\d{2}$/.test(next) || /^\d{1,2}\/\d{2}$/.test(next))) next += "/"
         setText(next)
         if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(next) || /^\d{8}$/.test(next)) take(next)
       }}
