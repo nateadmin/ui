@@ -550,6 +550,9 @@ function DateRangePicker({
         <Calendar
           mode="range"
           numberOfMonths={months}
+          // Each month shows its own days only. With the neighbours' days filled in, a range's start or end
+          // was drawn twice (11/30 in November and again at the top of December) (owner, 12/03/2026).
+          showOutsideDays={months === 1}
           captionLayout="dropdown"
           month={month}
           onMonthChange={setMonth}
