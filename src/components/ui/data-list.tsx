@@ -876,7 +876,18 @@ function DataList<T>({
           <div className="relative flex min-h-0 flex-1 flex-col">
             {bulkMenu ? (
               <ContextMenu>
-                <ContextMenuTrigger render={<div ref={desktop} className={windowClass} />}>{grid}</ContextMenuTrigger>
+                {/* The menu is about rows: it opens on a row (which it then acts on) or, with rows already
+                    picked, anywhere in the list. A right-click on the titles or on empty room with nothing
+                    picked is left to the browser. */}
+                <ContextMenuTrigger
+                  render={<div ref={desktop} className={windowClass} />}
+                  onContextMenuCapture={(e) => {
+                    const onRow = e.target instanceof Element && !!e.target.closest("[data-row-id]")
+                    if (!onRow && picked.length === 0) e.stopPropagation()
+                  }}
+                >
+                  {grid}
+                </ContextMenuTrigger>
                 <ContextMenuContent>{bulkMenu(picked)}</ContextMenuContent>
               </ContextMenu>
             ) : (
