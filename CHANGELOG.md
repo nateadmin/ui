@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.28.7
+
+### Patch Changes
+
+- 5f53e9d: DataList: the right-click bulk menu opens only on a row, or anywhere in the list once rows are picked. A right-click on the titles or on empty room with nothing picked no longer opens it.
+
 ## 0.28.6
 
 ### Patch Changes
