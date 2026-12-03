@@ -346,12 +346,15 @@ const tabsRoomNeeded = new Map<string, number>()
 
 /** Tabs that filter the list by status, like Active, Monitor, Defaulted. Unlike views,
     they stay tabs at any number. When the row of tabs is wider than the whole toolbar (a
-    small screen), it turns into a dropdown with the same choices (owner, 11/25/2026). */
+    small screen), it turns into a dropdown with the same choices (owner, 11/25/2026). A page
+    that wants its tabs open whatever the width passes collapse={false}: the tabs then wrap
+    onto their own row instead (owner, 12/03/2026). */
 function ToolbarTabs({
   tabs,
   value,
   onValueChange,
   stretch = true,
+  collapse = true,
   collapseBelow,
   className,
   "aria-label": ariaLabel = "Status",
@@ -368,6 +371,8 @@ function ToolbarTabs({
    * 11/30/2026: never tabs on one tab of a page and a dropdown on another).
    */
   collapseBelow?: number
+  /** False keeps the tabs as tabs at every width; they wrap to their own row when the bar is narrow. */
+  collapse?: boolean
   className?: string
   "aria-label"?: string
 }) {
@@ -403,8 +408,8 @@ function ToolbarTabs({
     const needed = copy.scrollWidth + used + gap * others.length
     const widest = Math.max(needed, tabsRoomNeeded.get(groupKey) ?? 0)
     tabsRoomNeeded.set(groupKey, widest)
-    setDropdown(widest > inner || (collapseBelow != null && inner < collapseBelow))
-  }, [groupKey, collapseBelow])
+    setDropdown(collapse && (widest > inner || (collapseBelow != null && inner < collapseBelow)))
+  }, [groupKey, collapse, collapseBelow])
   React.useLayoutEffect(measure)
   React.useEffect(() => {
     const bar = ref.current?.closest<HTMLElement>("[data-slot=toolbar]")
