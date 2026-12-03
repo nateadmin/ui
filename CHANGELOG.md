@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.28.6
+
+### Patch Changes
+
+- 9fce337: Calendar: today is marked with a dot under its number, not a fill, so it never reads as a picked date. The two-month range picker shows each month's own days only, so a range's start or end is never drawn twice.
+
 ## 0.28.5
 
 ### Patch Changes
