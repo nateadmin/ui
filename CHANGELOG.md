@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.28.4
+
+### Patch Changes
+
+- 68742e4: ToolbarTabs with collapse={false} asks for its whole width, so a bar too narrow for the tabs wraps them onto their own row instead of clipping the last ones.
+
 ## 0.28.3
 
 ### Patch Changes
