@@ -457,7 +457,8 @@ function ToolbarTabs({
         !dropdown && "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         // A small basis: a flex row wraps on the parts' asked-for sizes, never on what they shrink to, so the
         // tabs ask for little and then take the free room on their row (owner, 11/30/2026: no needless wrap).
-        stretch && !dropdown ? "flex-[999_1_10rem]" : dropdown ? "min-w-28 flex-[1_1_auto]" : "shrink-0",
+        // Never a dropdown: the tabs ask for their whole width, so a narrow bar wraps them onto their own row.
+        !collapse ? "min-w-max flex-[999_0_auto]" : stretch && !dropdown ? "flex-[999_1_10rem]" : dropdown ? "min-w-28 flex-[1_1_auto]" : "shrink-0",
         className,
       )}
     >
