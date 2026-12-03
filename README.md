@@ -105,7 +105,9 @@ Toolbar parts:
 | `ToolbarActions` | Buttons pinned to the right edge. |
 | `ToolbarActiveFilters` | Applied filters as removable chips under the bar, with Clear all. Hidden when nothing is applied. |
 
-All dropdown triggers on the toolbar follow one width rule: as small as they can be. A single-choice field is as wide as its longest choice so it never jumps on select. A multi-choice field is as wide as its short states ("All", "N selected") and grows only while exactly one value is picked, never to its longest option name. Capped at 15rem with "…" for longer text.
+All dropdown triggers on the toolbar follow one width rule: picking a value never changes the field's width, so nothing on the bar moves. Every text a field can show (nothing picked, each option, "N selected") is laid out in the same spot and only the one in use is visible, so the field is always as wide as its widest text. One text is capped at 11rem and cut with "..." past that.
+
+Date fields (`DateInput`, `DatePicker`, `DateRangePicker`, `ToolbarDateRange`) are typed in three parts, month / day / year. Typing fills the highlighted part and moves on by itself; click or double-click a part to retype only that part. A range moves from Start to End only when the year of the start is finished. Typing and calendar clicks work on the same range and can be mixed freely. Only the calendar day of a date counts; a time of day is ignored. A period picked from Presets shows as "Date range: 30 days" (or with the date column's name when the range has `fields`).
 
 In the catalog, the Toolbar page is a builder: switch parts on and off, then drag them (or focus one and use the arrow keys) to set their order. "Push right" is a spacer: parts after it sit at the right edge. Every toolbar dropdown opens left-aligned under its button.
 

@@ -192,18 +192,31 @@ function StandInIcon({ children }: { children: React.ReactNode }) {
   )
 }
 
-/* Shows the text in use, so the field is as wide as that text and no wider (owner, 11/30/2026: a
-   dropdown is the minimum it can be; the free room on the row is then shared evenly). Opening the
-   dropdown never changes the width; picking a choice resizes the field to the new text. */
+/* The one rule for every dropdown on a bar (owner, 12/03/2026: "there should be a rule in our component
+   library that never allows that to happen"): picking a value never changes the field's width, so nothing
+   else on the bar moves either. Every text the field can show sits in the same grid cell, the one in use
+   visible and the rest invisible, so the field is always as wide as its widest text. One text is capped at
+   11rem and cut with "..." past that, so a single long name cannot take the bar. This replaces the 11/30/2026
+   rule that sized the field to the text in use, which made the whole bar shift on every pick. */
 function StableLabel({ items, active }: { items: Array<{ key: string; node: React.ReactNode }>; active: string }) {
   const current = items.find((item) => item.key === active) ?? items[0]
   if (!current) return null
   return (
-    <span data-toolbar-label="" className="flex min-w-0 items-center gap-2 overflow-hidden text-left">
-      {/* A row, so an icon or a color dot sits beside the text, never above it. */}
-      <span className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap [&>*]:shrink-0">
-        {current.node}
-      </span>
+    <span data-toolbar-label="" className="grid min-w-0 overflow-hidden text-left">
+      {items.map((item) => (
+        // A row, so an icon or a color dot sits beside the text, never above it.
+        <span
+          key={item.key}
+          aria-hidden={item === current ? undefined : true}
+          data-current={item === current ? "" : undefined}
+          className={cn(
+            "col-start-1 row-start-1 flex max-w-44 min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap [&>*:not(.truncate)]:shrink-0",
+            item !== current && "invisible",
+          )}
+        >
+          {item.node}
+        </span>
+      ))}
     </span>
   )
 }
@@ -213,12 +226,10 @@ function Dot({ color }: { color?: string }) {
   return <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: color }} />
 }
 
-/* Every dropdown trigger on the toolbar follows one rule (owner, 11/30/2026): same height, and as
-   small as it can be, which is the text it shows right now ("Agent: All" is as wide as "Agent: All",
-   not as wide as the longest agent). A dropdown that shows more gets more. Then the free room on the
-   row is shared out evenly: every dropdown grows by the same amount (the Toolbar's grow rule), so a
-   row never ends in empty space and no dropdown holds room it does not use while another is cut.
-   When a row runs short the dropdowns give way together, down to 7rem, with "…". No cap. */
+/* Every dropdown trigger on the toolbar follows one rule: same height, and as wide as the widest text it
+   can show (see StableLabel), so it never changes width. The free room on the row is then shared out
+   evenly: every dropdown grows by the same amount (the Toolbar's grow rule), so a row never ends in
+   empty space. When a row runs short the dropdowns give way together, down to 7rem, with "...". */
 const triggerClass = "min-w-28 shrink gap-2 overflow-hidden font-normal"
 
 /* ---------- Views ---------- */
@@ -458,7 +469,7 @@ function ToolbarTabs({
         // A small basis: a flex row wraps on the parts' asked-for sizes, never on what they shrink to, so the
         // tabs ask for little and then take the free room on their row (owner, 11/30/2026: no needless wrap).
         // Never a dropdown: the tabs ask for their whole width, so a narrow bar wraps them onto their own row.
-        !collapse ? "min-w-max flex-[999_0_auto]" : stretch && !dropdown ? "flex-[999_1_10rem]" : dropdown ? "min-w-28 flex-[1_1_auto]" : "shrink-0",
+        !collapse ? (stretch ? "min-w-max flex-[999_0_auto]" : "min-w-max shrink-0") : stretch && !dropdown ? "flex-[999_1_10rem]" : dropdown ? "min-w-28 flex-[1_1_auto]" : "shrink-0",
         className,
       )}
     >
@@ -822,11 +833,11 @@ function ToolbarFilter(props: ToolbarFilterProps) {
   let active: string
   if (props.multiple) {
     const picked = options.filter((o) => props.values.includes(o.value))
-    // As small as it can be (owner, 11/25/2026): sized to its short states ("All", "N selected"),
-    // not to the longest option name. It only grows while exactly one option is picked.
+    // Every state it can show is laid out, so no pick changes its width: nothing picked, each single
+    // option by name, and "N selected".
     items = [
       { key: "__none", node: withLabel(label, props.placeholder) },
-      ...picked.slice(0, picked.length === 1 ? 1 : 0).map((o) => ({
+      ...options.map((o) => ({
         key: o.value,
         node: (
           <>
@@ -1014,7 +1025,7 @@ function ToolbarTreeFilter({
     return hit === 0 ? "off" : hit === items.length ? "on" : "partial"
   }
   const allOn = all.length > 0 && pickedCount === all.length
-  // Sized to its short states only (owner, 11/25/2026): it grows while exactly one item is picked.
+  // Every state is laid out (All, None, each single item, "N selected"), so no pick changes its width.
   const text =
     allOn ? "All" : pickedCount === 0 ? "None" : pickedCount === 1 ? (all.find((i) => picked.has(i.value))?.label ?? "1 selected") : `${pickedCount} selected`
   return (
@@ -1025,7 +1036,7 @@ function ToolbarTreeFilter({
         {icon ?? <CalendarRangeIcon aria-hidden="true" />}
         <StableLabel
           active={text}
-          items={Array.from(new Set(["All", "None", `${all.length} selected`, text])).map((t) => ({
+          items={Array.from(new Set(["All", "None", `${all.length} selected`, ...all.map((i) => i.label), text])).map((t) => ({
             key: t,
             node: withLabel(label, t),
           }))}

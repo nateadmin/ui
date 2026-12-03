@@ -179,32 +179,53 @@ const hideScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
  * the thumb follows the scroll and can be dragged.
  */
 function OverlayScrollbar({ target, axis }: { target: React.RefObject<HTMLDivElement | null>; axis: "x" | "y" }) {
-  const [thumb, setThumb] = React.useState<{ size: number; offset: number } | null>(null)
+  // The thumb's length is state (it changes with the rows or the window). Its position is not: it is
+  // written straight to the thumb as a transform, once per frame, so scrolling never runs a React
+  // render or a layout of its own (owner, 12/03/2026: sideways scrolling was choppy).
+  const [size, setSize] = React.useState<number | null>(null)
+  const sizeRef = React.useRef<number | null>(null)
+  const thumb = React.useRef<HTMLDivElement>(null)
+  const place = React.useCallback(() => {
+    const el = target.current
+    if (!el) return
+    const total = axis === "x" ? el.scrollWidth : el.scrollHeight
+    const view = axis === "x" ? el.clientWidth : el.clientHeight
+    const pos = axis === "x" ? el.scrollLeft : el.scrollTop
+    const next = total <= view + 1 ? null : Math.round(Math.max(24, (view * view) / total))
+    if (next !== sizeRef.current) {
+      sizeRef.current = next
+      setSize(next)
+    }
+    if (thumb.current && next != null) {
+      const offset = (pos / (total - view)) * (view - next)
+      thumb.current.style.transform = axis === "x" ? `translate3d(${offset}px,0,0)` : `translate3d(0,${offset}px,0)`
+    }
+  }, [target, axis])
   React.useEffect(() => {
     const el = target.current
     if (!el) return
+    let frame = 0
     const update = () => {
-      const total = axis === "x" ? el.scrollWidth : el.scrollHeight
-      const view = axis === "x" ? el.clientWidth : el.clientHeight
-      const pos = axis === "x" ? el.scrollLeft : el.scrollTop
-      if (total <= view + 1) {
-        setThumb(null)
-        return
-      }
-      const size = Math.max(24, (view * view) / total)
-      setThumb({ size, offset: (pos / (total - view)) * (view - size) })
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        place()
+      })
     }
-    update()
+    place()
     el.addEventListener("scroll", update, { passive: true })
     const ro = new ResizeObserver(update)
     ro.observe(el)
     for (const kid of Array.from(el.children)) ro.observe(kid)
     return () => {
+      if (frame) cancelAnimationFrame(frame)
       el.removeEventListener("scroll", update)
       ro.disconnect()
     }
-  }, [target, axis])
-  if (!thumb) return null
+  }, [target, place])
+  // A thumb that just appeared, or changed length, is put in its place before it is painted.
+  React.useLayoutEffect(place, [size, place])
+  if (size == null) return null
   const onPointerDown = (event: React.PointerEvent) => {
     const el = target.current
     if (!el) return
@@ -213,7 +234,7 @@ function OverlayScrollbar({ target, axis }: { target: React.RefObject<HTMLDivEle
     const startPos = axis === "x" ? el.scrollLeft : el.scrollTop
     const total = axis === "x" ? el.scrollWidth : el.scrollHeight
     const view = axis === "x" ? el.clientWidth : el.clientHeight
-    const ratio = (total - view) / Math.max(1, view - thumb.size)
+    const ratio = (total - view) / Math.max(1, view - size)
     const move = (ev: PointerEvent) => {
       const delta = (axis === "x" ? ev.clientX : ev.clientY) - start
       if (axis === "x") el.scrollLeft = startPos + delta * ratio
@@ -232,9 +253,10 @@ function OverlayScrollbar({ target, axis }: { target: React.RefObject<HTMLDivEle
       className={cn("pointer-events-none absolute z-20", axis === "x" ? "inset-x-0 bottom-0 h-2.5" : "inset-y-0 right-0 w-2.5")}
     >
       <div
+        ref={thumb}
         onPointerDown={onPointerDown}
-        className="bg-foreground/25 hover:bg-foreground/40 pointer-events-auto absolute cursor-default rounded-full transition-colors"
-        style={axis === "x" ? { left: thumb.offset, width: thumb.size, top: 3, bottom: 3 } : { top: thumb.offset, height: thumb.size, left: 3, right: 3 }}
+        className="bg-foreground/25 hover:bg-foreground/40 pointer-events-auto absolute cursor-default rounded-full transition-colors will-change-transform"
+        style={axis === "x" ? { left: 0, width: size, top: 3, bottom: 3 } : { top: 0, height: size, left: 3, right: 3 }}
       />
     </div>
   )

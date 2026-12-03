@@ -159,6 +159,8 @@ function periodGroups(presets: DateRangePreset[]) {
 
 const DAY = 24 * 60 * 60 * 1000
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+/** The range with its two days in order: typing can put the later one first. */
+const ordered = (r: DateRange): DateRange => (r.from && r.to && r.from > r.to ? { from: r.to, to: r.from } : r)
 const daysBetween = (a: Date, b: Date) => Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / DAY) + 1
 
 /** Two months on wide screens, one on phones. */
@@ -183,6 +185,7 @@ function DateSlot({
   onActivate,
   onType,
   onEnter,
+  onComplete,
   inputRef,
   min,
   max,
@@ -194,6 +197,8 @@ function DateSlot({
   onActivate: () => void
   onType: (date: Date | undefined) => void
   onEnter?: () => void
+  /** The year was just finished: a whole date is in. */
+  onComplete?: () => void
   inputRef: React.Ref<HTMLInputElement>
   min?: Date
   max?: Date
@@ -217,6 +222,7 @@ function DateSlot({
         onFocus={onActivate}
         onValueChange={onType}
         onEnter={onEnter}
+        onComplete={onComplete}
         placeholder={hint ? formatDate(hint) : undefined}
         className={cn("text-[13px] sm:text-sm", date && "font-medium")}
       />
@@ -238,6 +244,7 @@ function DateRangePicker({
   onFieldChange,
   className,
 }: {
+  /** Only the calendar day of each date counts; a time of day is ignored. */
   value: DateRange
   /**
    * Called when the picker closes with a complete range that differs from `value` (Done, a click
@@ -264,32 +271,42 @@ function DateRangePicker({
   onFieldChange?: (field: string) => void
   className?: string
 }) {
+  // Every date is read as its calendar day. A page that passed "now" or noon used to make each
+  // comparison below come out wrong: the field thought a date had been retyped whenever it lost
+  // focus, moved on to End, and the next calendar click set the wrong end of the range (12/03/2026).
+  const fromTime = value.from ? startOfDay(value.from).getTime() : undefined
+  const toTime = value.to ? startOfDay(value.to).getTime() : undefined
+  const v = React.useMemo<DateRange>(
+    () => ({ from: fromTime == null ? undefined : new Date(fromTime), to: toTime == null ? undefined : new Date(toTime) }),
+    [fromTime, toTime],
+  )
   const [open, setOpen] = React.useState(false)
-  const [draft, setDraft] = React.useState<DateRange>(value)
+  const [draft, setDraft] = React.useState<DateRange>(v)
   const [picking, setPicking] = React.useState<"from" | "to">("from")
   const [hover, setHover] = React.useState<Date | undefined>()
-  const [month, setMonth] = React.useState<Date>(value.from ?? dataRange?.from ?? new Date())
+  const [month, setMonth] = React.useState<Date>(v.from ?? dataRange?.from ?? new Date())
   const [pickedId, setPickedId] = React.useState<string>()
   const fromRef = React.useRef<HTMLInputElement>(null)
   const toRef = React.useRef<HTMLInputElement>(null)
   const months = useMonths()
 
   /* The draft reaches the page only when the popup closes with a whole range that changed. */
-  const commit = (r: DateRange) => {
+  const commit = (typed: DateRange) => {
+    const r = ordered(typed)
     if (!r.from || !r.to) return
-    if (sameDay(r.from, value.from) && sameDay(r.to, value.to)) return
+    if (sameDay(r.from, v.from) && sameDay(r.to, v.to)) return
     onChange(r)
   }
 
   const openWith = (next: boolean) => {
     setOpen(next)
     if (next) {
-      setDraft(value)
+      setDraft(v)
       setPicking("from")
       setHover(undefined)
       // A set range opens on its start. Otherwise the calendar ends on the data's last date, or today.
       const end = dataRange?.to ?? new Date()
-      setMonth(value.from ?? new Date(end.getFullYear(), end.getMonth() - (months - 1), 1))
+      setMonth(v.from ?? new Date(end.getFullYear(), end.getMonth() - (months - 1), 1))
     } else {
       commit(draft)
     }
@@ -303,54 +320,53 @@ function DateRangePicker({
     setMonth(new Date(d.getFullYear(), d.getMonth() - (d < first ? 0 : months - 1), 1))
   }
 
+  /* Typing and the calendar work on the same draft, each on its own and together (owner, 12/03/2026).
+     A typed date lands in its own box and nowhere else: nothing moves while a date is half typed, and
+     leaving a box never counts as typing. When the year of the start is finished the picker moves on
+     to the end, the same as after a calendar click on the start. */
   const typeFrom = (d: Date | undefined) => {
-    if (!d) {
-      setDraft({ from: undefined, to: draft.to })
-      return
-    }
-    const keepEnd = draft.to && d <= draft.to ? draft.to : undefined
-    setDraft({ from: d, to: keepEnd })
-    setPicking("to")
-    show(d)
-    // Typing goes on to the end date.
-    requestAnimationFrame(() => toRef.current?.focus())
+    setDraft((cur) => ({ from: d, to: cur.to }))
+    if (d) show(d)
   }
   const typeTo = (d: Date | undefined) => {
-    if (!d) {
-      setDraft({ from: draft.from, to: undefined })
-      return
-    }
-    show(d)
-    if (!draft.from || d < draft.from) {
-      // An end before the start starts over from that day.
-      setDraft({ from: d, to: undefined })
-      return
-    }
-    setDraft({ from: draft.from, to: d })
+    setDraft((cur) => ({ from: cur.from, to: d }))
+    if (d) show(d)
   }
+  const fromDone = () => {
+    // A start after the end begins a new range, as a calendar click does.
+    setDraft((cur) => (cur.from && cur.to && cur.from > cur.to ? { from: cur.from, to: undefined } : cur))
+    setPicking("to")
+    requestAnimationFrame(() => toRef.current?.focus())
+  }
+  // An end before the start: the two trade places, so the range holds both typed days.
+  const toDone = () => setDraft((cur) => ordered(cur))
 
   /* Picking the start moves on to the end. Once the end is picked it stays the
      active box: another click changes the end (a day before the start begins
      a new range). Click the Start box to change the start instead. */
   const pick = (day: Date) => {
+    const cur = ordered(draft)
     if (picking === "from") {
-      const keepEnd = draft.to && day <= draft.to ? draft.to : undefined
+      const keepEnd = cur.to && day <= cur.to ? cur.to : undefined
       setDraft({ from: day, to: keepEnd })
       setPicking("to")
       return
     }
-    if (!draft.from || day < draft.from) {
+    if (!cur.from || day < cur.from) {
       setDraft({ from: day, to: undefined })
       return
     }
-    setDraft({ from: draft.from, to: day })
+    setDraft({ from: cur.from, to: day })
     setHover(undefined)
   }
 
-  const preview =
-    picking === "to" && draft.from && hover && hover > draft.from ? { from: draft.from, to: hover } : undefined
+  // What the calendar and the counts read: the draft with its two days in order.
+  const range = ordered(draft)
 
-  const days = draft.from && draft.to ? daysBetween(draft.from, draft.to) : 0
+  const preview =
+    picking === "to" && range.from && hover && hover > range.from ? { from: range.from, to: hover } : undefined
+
+  const days = range.from && range.to ? daysBetween(range.from, range.to) : 0
 
   const today = presets?.length ? todayIn(timeZone) : undefined
   // Some periods cover the same days ("2 weeks", "14 days"): the one picked keeps its name.
@@ -362,8 +378,8 @@ function DateRangePicker({
     today
       ? (presets?.find((p) => p.id === pickedId && covers(p, r)) ?? presets?.find((p) => covers(p, r)))
       : undefined
-  const active = matchOf(value)
-  const draftPeriod = matchOf(draft)
+  const active = matchOf(v)
+  const draftPeriod = matchOf(range)
 
   return (
     <Popover open={open} onOpenChange={openWith}>
@@ -383,7 +399,7 @@ function DateRangePicker({
             (a full date range) and never changes width when dates or a period are picked. */}
         <span data-toolbar-label="" className="grid min-w-0 text-left">
           {(() => {
-            const shown = active ? `p:${active.id}` : value.from && value.to ? "dates" : "empty"
+            const shown = active ? `p:${active.id}` : v.from && v.to ? "dates" : "empty"
             // Until a range is set, the field names the date column it filters ("Funding Date").
             const fieldLabels = fields?.length ? fields : null
             const layer = (key: string, node: React.ReactNode, extra?: string) => (
@@ -400,8 +416,11 @@ function DateRangePicker({
               </span>
             )
             const sample = new Date(2000, 0, 1)
-            const from = value.from && value.to ? value.from : sample
-            const to = value.from && value.to ? value.to : sample
+            const from = v.from && v.to ? v.from : sample
+            const to = v.from && v.to ? v.to : sample
+            // A period is named with what it is a period of ("Date range: 30 days", or the date column),
+            // so the field reads as a date range and not as a bare "30 days" (owner, 12/03/2026).
+            const periodOf = fieldLabels?.find((f) => f.id === field)?.label ?? "Date range"
             return [
               ...(fieldLabels
                 ? fieldLabels.map((f) =>
@@ -418,7 +437,17 @@ function DateRangePicker({
                 </>,
                 "gap-1 text-xs",
               ),
-              ...(today ? (presets ?? []).map((p) => layer(`p:${p.id}`, presetLabel(p, today))) : []),
+              ...(today
+                ? (presets ?? []).map((p) =>
+                    layer(
+                      `p:${p.id}`,
+                      <span>
+                        <span className="text-muted-foreground">{periodOf}: </span>
+                        {presetLabel(p, today)}
+                      </span>,
+                    ),
+                  )
+                : []),
             ]
           })()}
         </span>
@@ -433,6 +462,7 @@ function DateRangePicker({
             active={picking === "from"}
             onActivate={() => setPicking("from")}
             onType={typeFrom}
+            onComplete={fromDone}
             inputRef={fromRef}
             min={min}
             max={max}
@@ -445,6 +475,7 @@ function DateRangePicker({
             active={picking === "to"}
             onActivate={() => setPicking("to")}
             onType={typeTo}
+            onComplete={toDone}
             onEnter={() => openWith(false)}
             inputRef={toRef}
             min={min}
@@ -522,7 +553,7 @@ function DateRangePicker({
           captionLayout="dropdown"
           month={month}
           onMonthChange={setMonth}
-          selected={draft.from ? { from: draft.from, to: draft.to } : undefined}
+          selected={range.from ? { from: range.from, to: range.to } : undefined}
           onSelect={() => {}}
           onDayClick={(day, modifiers) => {
             if (!modifiers.disabled) pick(day)
@@ -573,7 +604,7 @@ function DateRangePicker({
             )}
             aria-live="polite"
           >
-            {picking === "to" && draft.from && !draft.to
+            {picking === "to" && range.from && !range.to
               ? "Now pick the end date"
               : days > 0
                 ? `${days} ${days === 1 ? "day" : "days"} selected`
