@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.28.3
+
+### Patch Changes
+
+- 6b78bf4: ToolbarTabs takes collapse={false} to stay tabs at every width, wrapping onto their own row instead of turning into a dropdown (owner, 12/03/2026: the Collections queue wants its status tabs open on every screen).
+
 ## 0.28.2
 
 ### Patch Changes
