@@ -101,6 +101,7 @@ Toolbar parts:
 | `ToolbarExport` | Export button that opens a dropdown to pick the format (CSV or PDF by default; pass `formats` to change). |
 | `ExportMenu` | The same export menu as a component of its own, for a dialog or a panel outside a bar: CSV, Excel, PDF or Email, the one way anything is exported or printed. |
 | `ToolbarFoldAll` | Expand all / Collapse all for a list with sub-rows: the one place sub-rows fold. Always an icon-only 36px square; the words are the hover tip and the screen reader name. |
+| `ToolbarField` | The place for an app's own picker on a bar (a combobox the library does not have). It takes the bar's width rules with nothing passed: a 10rem starting width, a share of the free room, the small width when the bar is tight. Never size a picker on a page. |
 | `ToolbarCount` | Result count text ("6,113 rows"). |
 | `ToolbarActions` | Buttons pinned to the right edge. |
 | `ToolbarActiveFilters` | Applied filters as removable chips under the bar, with Clear all. Hidden when nothing is applied. |
@@ -133,7 +134,7 @@ Rule of thumb: a filter is multi-select whenever picking two values makes sense 
 
 `ToolbarExport` takes `onEmail` to add Email to its menu: a dialog with several addresses, the format and an optional message, which calls `onEmail({ to, format, message })`. Return a promise to show "Sending..." until it settles.
 
-The bar is always full width: the fields and dropdowns stretch so no row ends in empty space, on one row or when the parts wrap onto more (tablet, phone). Tabs take the free room first, dropdown buttons grow up to their cap, and buttons (Expand All, Export, Chat, your own), the count and `ToolbarActions` stay at their own size. `labels` is `"show"` (default), `"icons"` (icons only, fewer rows; text stays readable by screen readers) or `"icons-on-phones"` (icons only below 640px). Wrap your own button text in `ToolbarLabel` so it hides too.
+The bar is always full width: the fields and dropdowns stretch so no row ends in empty space, on one row or when the parts wrap onto more (tablet, phone). Tabs take the free room first, dropdown buttons grow up to their cap, and buttons (Expand All, Export, Chat, your own), the count and `ToolbarActions` stay at their own size beside a field. The bar stays on one row as long as it can: when the parts do not fit at their usual widths it goes tight, every field (the search too) starting from 7rem and sharing the row, before anything wraps; the date range keeps its width. It only wraps when even that does not fit, and then a row that holds buttons alone (Export by itself) has them fill the row. A page sets no widths on the parts. `labels` is `"show"` (default), `"icons"` (icons only, fewer rows; text stays readable by screen readers) or `"icons-on-phones"` (icons only below 640px). Wrap your own button text in `ToolbarLabel` so it hides too.
 
 `activeFilterItems` builds the chips from the same filter groups and values the Filters dialog uses. For inline filters, pass chips yourself: `{ id, label, value, onRemove }`.
 

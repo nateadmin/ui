@@ -108,6 +108,12 @@ function Toolbar({
 }: React.ComponentProps<"div"> & { labels?: "show" | "icons" | "icons-on-phones" }) {
   const ref = React.useRef<HTMLDivElement>(null)
   const [wrapped, setWrapped] = React.useState(false)
+  // Tight: the parts did not fit on one row at their usual widths, so every field starts from its small
+  // width instead and they share the row (owner, 12/08/2026: a laptop window dropped Expand All and Export
+  // to a second row). The bar only wraps when even the small widths do not fit. It goes back to the usual
+  // widths once it is wider than the width it last wrapped at.
+  const [tight, setTight] = React.useState(false)
+  const tightAt = React.useRef<number | null>(null)
   const phone = usePhone()
   const icons = labels === "icons" || (labels === "icons-on-phones" && phone)
 
@@ -124,8 +130,19 @@ function Toolbar({
       if (position === "fixed" || position === "absolute") continue
       tops.add(Math.round((child.offsetTop + child.offsetHeight / 2) / 8))
     }
-    setWrapped(tops.size > 1)
-  }, [])
+    const wrappedNow = tops.size > 1
+    if (!tight && wrappedNow) {
+      tightAt.current = el.clientWidth
+      setTight(true)
+      return
+    }
+    if (tight && tightAt.current != null && el.clientWidth > tightAt.current) {
+      tightAt.current = null
+      setTight(false)
+      return
+    }
+    setWrapped(wrappedNow)
+  }, [tight])
   React.useLayoutEffect(measure)
   React.useLayoutEffect(measure, [icons])
   React.useEffect(() => {
@@ -144,6 +161,7 @@ function Toolbar({
       data-labels={labels}
       data-icons={icons ? "true" : undefined}
       data-wrapped={wrapped ? "true" : undefined}
+      data-tight={tight ? "true" : undefined}
       className={cn(
         "bg-card text-card-foreground flex w-full flex-wrap items-center gap-2 rounded-xl border p-2",
         // Fields and dropdowns grow so each row is full; the tabs keep their own, far larger, grow so they
@@ -152,7 +170,14 @@ function Toolbar({
         // on aria-hidden: an open popup marks every other part aria-hidden for screen readers, and keying on
         // it handed the open picker all the free room, so the bar moved on every click (owner, 11/30/2026:
         // nothing on the bar ever changes width).
-        "[&:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot]))]:grow",
+        "[&:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot]))]:grow-[1000]",
+        // Tight (see above): every field, the search too, starts from 7rem, then they share the row. The date
+        // range keeps its own width, it never cuts a date.
+        "[&[data-tight]:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot])):not([data-slot=toolbar-search]):not([data-slot=date-range-trigger])]:basis-28",
+        "[&[data-tight]:not([data-icons])>[data-slot=toolbar-search]]:min-w-28 [&[data-tight]:not([data-icons])>[data-slot=toolbar-search]]:basis-28",
+        // Wrapped: no row ends in empty space. Fields grow a thousand times more than buttons, so beside a
+        // field a button keeps its size; on a row of buttons alone (Export by itself) they fill the row.
+        "[&[data-wrapped]:not([data-icons])>[data-slot=toolbar-actions]]:grow [&[data-wrapped]:not([data-icons])>[data-slot=toolbar-actions]>*]:grow [&[data-wrapped]:not([data-icons])>[data-slot=toolbar-export]]:grow [&[data-wrapped]:not([data-icons])>button:not([data-slot])]:grow",
         // Icons only: hide text and dropdown arrows, show the stand-in icons.
         "[&[data-icons]_[data-toolbar-label]]:sr-only [&[data-icons]_[data-toolbar-chevron]]:hidden [&[data-icons]_[data-toolbar-icon]]:block",
         // Icons only: every button with a label starts as a 36px square.
@@ -469,7 +494,7 @@ function ToolbarTabs({
         // A small basis: a flex row wraps on the parts' asked-for sizes, never on what they shrink to, so the
         // tabs ask for little and then take the free room on their row (owner, 11/30/2026: no needless wrap).
         // Never a dropdown: the tabs ask for their whole width, so a narrow bar wraps them onto their own row.
-        !collapse ? (stretch ? "min-w-max flex-[999_0_auto]" : "min-w-max shrink-0") : stretch && !dropdown ? "flex-[999_1_10rem]" : dropdown ? "min-w-28 flex-[1_1_auto]" : "shrink-0",
+        !collapse ? (stretch ? "min-w-max flex-[999000_0_auto]" : "min-w-max shrink-0") : stretch && !dropdown ? "flex-[999000_1_10rem]" : dropdown ? "min-w-28 flex-[1_1_auto]" : "shrink-0",
         className,
       )}
     >
@@ -1901,7 +1926,7 @@ function ToolbarReportLibrary({
               size="lg"
               data-slot="toolbar-report-library"
               data-toolbar-fill={fill ? "" : undefined}
-              className={cn(triggerClass, fill && "max-w-none min-w-0 shrink grow-[999] basis-48 justify-start", className)}
+              className={cn(triggerClass, fill && "max-w-none min-w-0 shrink grow-[999000] basis-48 justify-start", className)}
             />
           }
         >
@@ -2446,6 +2471,23 @@ function ExportEmailDialog({
   )
 }
 
+/* ---------- Field ---------- */
+
+/**
+ * The place for an app's own picker on a bar (a combobox the library does not have). It takes the bar's
+ * rules with nothing passed: a 10rem starting width, a share of the free room, the small width when the
+ * bar is tight, and a button inside as tall as every other part and as wide as the field.
+ */
+function ToolbarField({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="toolbar-field"
+      className={cn("min-w-0 basis-40 [&_button]:h-9 [&_button]:w-full", className)}
+      {...props}
+    />
+  )
+}
+
 /* ---------- Actions ---------- */
 
 /** Buttons pinned to the right edge. Every one is the same height as Export (owner, 11/30/2026). */
@@ -2473,6 +2515,7 @@ export {
   ToolbarFilter,
   ToolbarFilterDialog,
   ToolbarFoldAll,
+  ToolbarField,
   ToolbarSavedViews,
   ToolbarSearch,
   ToolbarTabs,
