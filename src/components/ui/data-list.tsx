@@ -233,6 +233,9 @@ function OverlayScrollbar({ target, axis }: { target: React.RefObject<HTMLDivEle
   }, [target, place])
   // A thumb that just appeared, or changed length, is put in its place before it is painted.
   React.useLayoutEffect(place, [size, place])
+  // Measured again whenever the list draws (owner, 12/08/2026): columns dragged narrower, or saved
+  // widths arriving after the first draw, can leave nothing to scroll, and the bar must go at once.
+  React.useLayoutEffect(place)
   if (size == null) return null
   const onPointerDown = (event: React.PointerEvent) => {
     const el = target.current
@@ -731,7 +734,10 @@ function DataList<T>({
                 onDoubleClick={() => resetWidth(c.id)}
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                  "absolute inset-y-0 -right-3.5 z-20 w-4 cursor-col-resize touch-none",
+                  "absolute inset-y-0 z-20 cursor-col-resize touch-none",
+                  // The last column's edge stays inside the row: sticking out past it made the list 2px
+                  // wider than its window, which drew the sideways scroll bar with nothing to scroll.
+                  i === columns.length - 1 ? "-right-2 w-3" : "-right-3.5 w-4",
                   "after:bg-border after:absolute after:inset-y-0.5 after:left-1/2 after:w-px after:opacity-0 after:transition-opacity hover:after:opacity-100",
                   dragWidth?.id === c.id && "after:bg-foreground/60 after:opacity-100",
                 )}
