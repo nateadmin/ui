@@ -937,13 +937,14 @@ function DataList<T>({
                   "absolute inset-y-0 z-20 cursor-col-resize touch-none",
                   // The last column's edge stays inside the row: sticking out past it made the list 2px
                   // wider than its window, which drew the sideways scroll bar with nothing to scroll.
-                  // Between two columns the grip sits in the middle of the 24px gap and shows where the
-                  // column ends: a short, faint line like a separator (owner, 12/08/2026). It grows and
-                  // darkens under the pointer. The last column has no line until the pointer is on it.
+                  // Between two columns the grip sits in the middle of the gap and shows where the column
+                  // ends. The line is always there, on every column including the last, light like the
+                  // lines between rows but plain to see, so the edge to drag is never hunted for (owner,
+                  // 12/08/2026). It grows and darkens under the pointer.
                   i === columns.length - 1
-                    ? "-right-2 w-3 after:inset-y-0.5 after:opacity-0 hover:after:opacity-100"
-                    : "right-[calc(var(--col-gap)/-2-8px)] w-4 after:inset-y-2.5 after:opacity-60 hover:after:inset-y-0.5 hover:after:opacity-100",
-                  "after:bg-border hover:after:bg-foreground/40 after:absolute after:left-1/2 after:w-px after:transition-all",
+                    ? "-right-2 w-3"
+                    : "right-[calc(var(--col-gap)/-2-8px)] w-4",
+                  "after:bg-foreground/15 hover:after:bg-foreground/40 after:absolute after:inset-y-2 after:left-1/2 after:w-px after:transition-all hover:after:inset-y-0.5",
                   dragWidth?.id === c.id && "after:bg-foreground/60 after:inset-y-0.5 after:opacity-100",
                 )}
               />
