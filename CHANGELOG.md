@@ -1,5 +1,18 @@
 # @nateadmin/ui
 
+## 0.30.0
+
+### Minor Changes
+
+- bc98164: One column manager everywhere: `ColumnsMenu`, an icon-only Columns button on the Toolbar. Lists use it through `useListColumns` (also exported as `ListColumnsMenu`), so every list can let the person choose which columns show and in what order; the first column always shows. `Report` draws the same button from its `columnsMenu` prop, so its Columns button is now icon only like a list's.
+
+### Patch Changes
+
+- 8339ce6: DataList: the line at each column's edge in the title row always shows, on every column including the last, a little stronger than before so the edge to drag is easy to find.
+- c18ae80: DataList: a column has one cut line, like a spreadsheet. The title and every row of a column now reach over the gap beside it exactly as far (as far as the tightest row allows), and right-aligned cells reach too; before, a title ran further left than the numbers under it. DateRangePicker: the Presets menu hangs from the popup's top row and is exactly as wide as the popup, so it never sticks out past the calendar. DropdownMenuContent takes `anchor`.
+- 469f2b8: DataList: dragged columns behave like a spreadsheet. Dragging an edge moves the columns to its right along with it and never anything to its left. The last column is no longer stuck to the window's right edge: it has its own width and its own line to drag. In a dragged list content stops at its column's lines (2px short, the same for the title and every row) and never runs into a neighbour, so no other column changes when one is dragged. Lines are drawn at the column's edge before the first drag, so neither lines nor text move when it begins. Empty space is kept inside a column only where numbers are followed by text.
+- e0f39e5: DataList: an edge can be dragged across all the empty room beside it. A dragged list used to keep the wide gaps the columns were sharing, and no drag could take that room away, so an edge stopped with space still beside it. The room now belongs to the column on the left of each gap (numbers and centred columns keep it as empty space on their right, used up first when dragged narrower), the gap between columns is a plain 24px, and a column can be dragged down to 24px. Nothing moves when the first drag begins. The edge line in the title row is taller.
+
 ## 0.29.0
 
 ### Minor Changes
