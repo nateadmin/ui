@@ -54,8 +54,8 @@ type DataListColumn<T> = {
   /**
    * "auto" (default): as wide as its widest value and never squeezed. Use it
    * for badges, numbers, dates, buttons and inline controls.
-   * "fit": text. As wide as its widest value up to maxWidth (14rem by default),
-   * past which the text is cut with "...".
+   * "fit": text. As wide as two thirds of its values need, up to maxWidth (14rem by default); longer
+   * text is cut with "..." and shows whole on hover.
    * "grow": text, the same with a wider cap (24rem by default).
    * Text never wraps, so every row keeps one height; the list scrolls sideways
    * rather than squeeze a column.
@@ -527,9 +527,29 @@ function DataList<T>({
       }
       const title = typeof c.header === "string" ? c.header : ""
       let w = textWidth(title, 600, 11, 0.5) + (c.sortable ? 20 : 0)
+      // A text column ("fit", "grow") is as wide as two thirds of its values need (owner, 12/08/2026): a
+      // few long names no longer set the width for everyone, they are cut with "..." instead. When more
+      // than a third are long the column goes on out to its maxWidth as before. Empty cells are not
+      // counted. A value up to 30% longer than the two-thirds mark still fits whole, so nothing is cut
+      // for the sake of a few letters; only the real outliers are. Numbers, dates and badges ("auto") are never cut: they keep their widest value.
+      const cuts = squeezes(c as DataListColumn<never>)
+      const each: number[] = []
+      const take = (value: string, width: number) => {
+        if (!cuts) w = Math.max(w, width)
+        else if (value.trim()) each.push(width)
+      }
       for (const row of sizeRows) {
-        w = Math.max(w, textWidth(c.text(row), c.primary ? 500 : 400, 13))
-        if (children) for (const kid of children(row) ?? []) w = Math.max(w, textWidth(c.text(kid), 400, 13) + (c === columns[0] ? 20 : 0))
+        const value = c.text(row)
+        take(value, textWidth(value, c.primary ? 500 : 400, 13))
+        if (children) for (const kid of children(row) ?? []) {
+          const kidValue = c.text(kid)
+          take(kidValue, textWidth(kidValue, 400, 13) + (c === columns[0] ? 20 : 0))
+        }
+      }
+      if (each.length) {
+        each.sort((a, b) => a - b)
+        const mark = (each[Math.ceil((each.length * 2) / 3) - 1] ?? 0) * 1.3
+        for (const width of each) if (width <= mark) w = Math.max(w, width)
       }
       out[c.id] = Math.ceil(w) + 2
     }
@@ -586,6 +606,8 @@ function DataList<T>({
     el.querySelectorAll<HTMLElement>("[data-col]").forEach((cell) => {
       const id = cell.dataset.col ?? ""
       if (spill.get(id)) return
+      // A value the two-thirds rule cuts on purpose must not widen the column back.
+      if (cell.hasAttribute("data-cut")) return
       const over = cell.scrollWidth - cell.clientWidth
       if (over > 0 && over > (next[id] ?? 0)) {
         next[id] = over
@@ -731,10 +753,17 @@ function DataList<T>({
         {columns.map((c, i) => {
           const text = squeezes(c as DataListColumn<never>)
           const lead = i === 0 && leadCount > 0
+          // Longer than the column's settled width (the two-thirds rule or its cap): cut with "...", the
+          // whole value on hover.
+          const settled = widths[c.id]
+          const whole = text && c.text && settled != null ? c.text(row) : ""
+          const cut = !!whole && textWidth(whole, c.primary && !sub ? 500 : 400, 13) + (sub && i === 0 ? 20 : 0) > settled!
           const content = (
             <div
               role={lead ? undefined : "cell"}
               data-col={c.id}
+              data-cut={cut ? "" : undefined}
+              title={cut ? whole : undefined}
               data-sub-cell={sub && i === 0 ? "" : undefined}
               onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
               onKeyDown={c.interactive ? (e) => e.stopPropagation() : undefined}
