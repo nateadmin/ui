@@ -280,6 +280,9 @@ function OverlayScrollbar({ target, axis }: { target: React.RefObject<HTMLDivEle
 
 const squeezes = (c: DataListColumn<never>) => c.width === "fit" || c.width === "grow"
 
+/** Where a list's frozen space between columns is kept, beside its column widths. Not a column id. */
+const GAP_KEY = "gap--list"
+
 /* lead: extra width in front of the column (the select circle and expand
    arrow live inside the first column so they stay tight to it). */
 /* A column without text(): as wide as its content up to its cap. No column ever takes the free room;
@@ -469,9 +472,10 @@ function DataList<T>({
   /* Column widths the person dragged. The page's saved value wins; without one the list keeps its own
      for the visit. While an edge is being dragged the width follows the pointer and is saved on release. */
   const [ownWidths, setOwnWidths] = React.useState<Record<string, number>>({})
-  const [dragWidth, setDragWidth] = React.useState<{ id: string; px: number } | null>(null)
+  const [dragWidth, setDragWidth] = React.useState<{ id: string; px: number; base: Record<string, number> } | null>(null)
   const setWidths = columnWidths ?? ownWidths
-  const sized = dragWidth ? { ...setWidths, [dragWidth.id]: dragWidth.px } : setWidths
+  // While dragging, the list is drawn from the widths frozen when the drag began plus the moving edge.
+  const sized = dragWidth ? { ...dragWidth.base, [dragWidth.id]: dragWidth.px } : setWidths
   const commitWidths = (next: Record<string, number>) => {
     setOwnWidths(next)
     onColumnWidthsChange?.(next)
@@ -485,20 +489,22 @@ function DataList<T>({
     handle.setPointerCapture(e.pointerId)
     const startX = e.clientX
     /* The first drag on a list turns it into a sheet (owner, 12/08/2026): every column is fixed at the
-       width it is drawn at right now, the free room the gaps were sharing included, so nothing jumps
-       and from here on a drag moves only that column's own edge. */
+       exact width it is drawn at right now, and so is the space between columns (the gaps were sharing
+       the free room; that shared gap is kept under GAP_KEY). Nothing moves by a pixel when the drag
+       begins, and from here on a drag moves only that column's own edge and what is to its right. */
     let base = setWidths
     if (!columns.some((c) => base[c.id] != null)) {
       const heads = Array.from(head.parentElement?.children ?? []) as HTMLElement[]
-      const gap = parseFloat(getComputedStyle(head.parentElement?.parentElement ?? head).columnGap) || 24
+      const two = (n: number) => Math.round(n * 100) / 100
       const frozen: Record<string, number> = {}
+      const first = heads[0]?.getBoundingClientRect()
+      const second = heads[1]?.getBoundingClientRect()
+      if (first && second) frozen[GAP_KEY] = Math.max(24, two(second.left - first.right))
       columns.forEach((c, k) => {
         const el = heads[k]
         if (!el) return
-        const box = el.getBoundingClientRect()
-        const next = heads[k + 1]?.getBoundingClientRect()
-        const pad = (k === 0 ? 12 : 0) + (k === columns.length - 1 && !next ? 12 : 0)
-        frozen[c.id] = Math.max(16, Math.round((next ? next.left - box.left - gap : box.width) + pad))
+        const pad = (k === 0 ? 12 : 0) + (k === columns.length - 1 && !heads[k + 1] ? 12 : 0)
+        frozen[c.id] = Math.max(16, two(el.getBoundingClientRect().width + pad))
       })
       base = frozen
     }
@@ -508,7 +514,7 @@ function DataList<T>({
     const move = (ev: PointerEvent) => {
       // No narrower than 48px, or than it already is (a two-letter column starts out narrower).
       px = Math.max(Math.min(48, startW), Math.round(startW + ev.clientX - startX))
-      setDragWidth({ id, px })
+      setDragWidth({ id, px, base })
     }
     const up = () => {
       handle.removeEventListener("pointermove", move)
@@ -674,6 +680,7 @@ function DataList<T>({
      the spacing of the others. The room left over goes after the last track, which keeps the rows
      running to the window's edge. Until then the gaps share the free room. */
   const sheet = columns.some((c) => sized[c.id] != null)
+  const colGap = sheet && sized[GAP_KEY] != null ? `${sized[GAP_KEY]}px` : "1.5rem"
   const tracks = [
     ...columns.map((c, i) => {
       const extra = [i === 0 && leadCount ? "var(--lead)" : "", i === 0 ? "0.75rem" : "", i === last && !showEnd ? "0.75rem" : ""].filter(Boolean)
@@ -836,7 +843,7 @@ function DataList<T>({
                   // darkens under the pointer. The last column has no line until the pointer is on it.
                   i === columns.length - 1
                     ? "-right-2 w-3 after:inset-y-0.5 after:opacity-0 hover:after:opacity-100"
-                    : "-right-5 w-4 after:inset-y-2.5 after:opacity-60 hover:after:inset-y-0.5 hover:after:opacity-100",
+                    : "right-[calc(var(--col-gap)/-2-8px)] w-4 after:inset-y-2.5 after:opacity-60 hover:after:inset-y-0.5 hover:after:opacity-100",
                   "after:bg-border hover:after:bg-foreground/40 after:absolute after:left-1/2 after:w-px after:transition-all",
                   dragWidth?.id === c.id && "after:bg-foreground/60 after:inset-y-0.5 after:opacity-100",
                 )}
@@ -1058,12 +1065,14 @@ function DataList<T>({
     <div
       role="table"
       aria-label={ariaLabel}
-      className={cn("grid w-max min-w-full gap-x-(--gap)", sheet ? "justify-start" : "justify-between", cards && "gap-y-2")}
+      className={cn("grid w-max min-w-full gap-x-(--col-gap)", sheet ? "justify-start" : "justify-between", cards && "gap-y-2")}
       data-sheet={sheet ? "" : undefined}
       style={
         {
           gridTemplateColumns: template,
           "--gap": "1.5rem",
+          // The space between columns: 24px, or the shared gap frozen by the first drag.
+          "--col-gap": colGap,
           // Width of the select circle and expand arrow, each 1rem plus a gap.
           "--lead": `calc(${leadCount} * (1rem + var(--gap)))`,
         } as React.CSSProperties
