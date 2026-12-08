@@ -15,7 +15,7 @@ import {
   SaveIcon,
   SearchIcon,
   Trash2Icon,
-  SlidersHorizontalIcon,
+  FunnelIcon,
   XIcon,
 } from "lucide-react"
 import { CalendarRangeIcon, CheckIcon as TreeCheckIcon, ChevronRightIcon as TreeChevronIcon, ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react"
@@ -54,14 +54,15 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
  * One component, built from parts. A page includes only the parts it needs:
  *
  *   <Toolbar>
- *     <ToolbarViews />         Board / List. Four or more views become a dropdown.
- *     <ToolbarReportLibrary /> saved reports in categories, Save as report, Update (reports pages)
- *     <ToolbarSearch />        fills the free space
- *     <ToolbarTabs />          status tabs with counts (Active 12, Monitor 3)
+ *     <ToolbarViews />         Board / List. Four or more views become a dropdown. Always first.
+ *     <ToolbarReportLibrary /> saved reports in categories, Save as report, Update (reports pages). Always first.
+ *     <ToolbarSearch />        fills the free space. First, or right after the report, view or tab dropdown.
+ *     <ToolbarTabs />          status tabs with counts (Active 12, Monitor 3). As a dropdown: first.
+ *                              As open tabs: second, after the search.
  *     <ToolbarDateRange />     From / To pickers plus presets (Today, 7 days, ...)
  *     <ToolbarCount />         "6,113 rows"
  *     <ToolbarFilter />        one per filter, single or multi-select
- *     <ToolbarFilterDialog />  "Filters" button that opens every filter in a dialog
+ *     <ToolbarFilterDialog />  the Filters button (a funnel, icon only) that opens every filter in a dialog
  *     <ToolbarActions>         pushed to the right edge
  *       <Button>New project</Button>
  *     </ToolbarActions>
@@ -178,6 +179,12 @@ function Toolbar({
         // Wrapped: no row ends in empty space. Fields grow a thousand times more than buttons, so beside a
         // field a button keeps its size; on a row of buttons alone (Export by itself) they fill the row.
         "[&[data-wrapped]:not([data-icons])>[data-slot=toolbar-actions]]:grow [&[data-wrapped]:not([data-icons])>[data-slot=toolbar-actions]>*]:grow [&[data-wrapped]:not([data-icons])>[data-slot=toolbar-export]]:grow [&[data-wrapped]:not([data-icons])>button:not([data-slot])]:grow",
+        // Where the leading parts sit, on every bar, whatever order the page wrote them in (owner, 12/08/2026).
+        // A picker of what is being looked at comes first: the report dropdown, a view switch, saved views, and
+        // the tabs once they are a dropdown. The search follows it, and is first when there is none. Tabs shown
+        // as open tabs come second, after the search (the Collections queue). Every other part keeps its place.
+        "[&>[data-slot=toolbar-report-library]]:-order-3 [&>[data-slot=toolbar-views]]:-order-3 [&>[data-slot=toolbar-saved-views]]:-order-3 [&>[data-slot=toolbar-tabs][data-dropdown]]:-order-3",
+        "[&>[data-slot=toolbar-search]]:-order-2 [&>[data-slot=toolbar-tabs]:not([data-dropdown])]:-order-1",
         // One height for every field on a bar, 36px (owner, 12/08/2026: an app's own ISO and Underwriter
         // pickers sat at 32px beside 36px filters). It reaches a picker however the page wrapped it.
         "[&_[data-slot=combobox-chips]]:min-h-9 [&_[data-slot=input]]:h-9 [&_[data-slot=select-trigger]]:h-9! [&_[data-slot=combobox-trigger]]:h-9",
@@ -490,6 +497,7 @@ function ToolbarTabs({
     <div
       ref={ref}
       data-slot="toolbar-tabs"
+      data-dropdown={dropdown ? "" : undefined}
       data-toolbar-fill={dropdown ? undefined : ""}
       className={cn(
         "relative max-w-full min-w-0",
@@ -1411,22 +1419,24 @@ function ToolbarFilterDialog({
     <Dialog>
       <DialogTrigger
         render={
+          // Icon only on every bar, a 36px square (owner, 12/08/2026), like Columns and Expand All: the
+          // word is for screen readers and the hover tip, and the count sits on the icon's corner.
           <Button
             variant="outline"
             size="lg"
             data-slot="toolbar-filter-dialog"
-            className={cn(triggerClass, className)}
+            title={count > 0 ? `${title} (${count} active)` : title}
+            className={cn("relative size-9! min-w-0 shrink-0 grow-0! basis-9! justify-center gap-0 overflow-visible p-0!", className)}
           />
         }
       >
-        <SlidersHorizontalIcon aria-hidden="true" />
-        <ToolbarLabel>Filters</ToolbarLabel>
-        {/* No count, no space: the button is as wide as what it shows. */}
+        <FunnelIcon aria-hidden="true" />
+        <span className="sr-only">{title}</span>
         <span
           aria-hidden={count === 0 ? true : undefined}
           data-toolbar-badge=""
           className={cn(
-            "bg-primary text-primary-foreground inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums",
+            "bg-primary text-primary-foreground absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium tabular-nums",
             count === 0 && "hidden",
           )}
         >

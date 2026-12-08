@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { PinIcon, PinOffIcon, SparklesIcon } from "lucide-react"
+import { PinIcon, PinOffIcon, RotateCcwIcon, SparklesIcon } from "lucide-react"
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu"
 import { cn } from "@/lib/utils"
 import { useTextWidth } from "@/lib/text-width"
@@ -551,6 +551,11 @@ function ReportGrid<Row>({
                   </ContextMenuItem>
                 </>
               ) : null}
+              {/* Always offered beside Freeze, as on a list: gives every dragged width back. */}
+              {target.col || target.row || frozen.columns.length + frozen.rows.length > 0 ? <ContextMenuSeparator /> : null}
+              <ContextMenuItem disabled={Object.keys(sized).length === 0} onClick={() => setSized({})}>
+                <RotateCcwIcon aria-hidden /> Reset column widths
+              </ContextMenuItem>
             </ContextMenuContent>
            </ContextMenu>
           </ReportGridScroll>

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { CheckIcon, ChevronDownIcon, GripVerticalIcon, SearchIcon, Settings2Icon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, Columns3Icon, GripVerticalIcon, SearchIcon, Settings2Icon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -33,6 +33,7 @@ function CustomizeMenu<K extends string>({
   onValueChange,
   defaultValue,
   label = "Customize",
+  icon,
   itemsLabel = "Parts",
   searchPlaceholder = "Search",
   children,
@@ -51,6 +52,8 @@ function CustomizeMenu<K extends string>({
   /** What Reset goes back to. */
   defaultValue: K[]
   label?: string
+  /** The button's icon. Leave out for the settings sliders. */
+  icon?: React.ReactNode
   /** Title over the list, for example "Columns". */
   itemsLabel?: string
   searchPlaceholder?: string
@@ -129,7 +132,7 @@ function CustomizeMenu<K extends string>({
           />
         }
       >
-        <Settings2Icon aria-hidden="true" />
+        {icon ?? <Settings2Icon aria-hidden="true" />}
         {/* Inside a Toolbar that shows icons only, the text and arrow hide like every other part's. */}
         <span data-toolbar-label="" className="inline-flex items-center gap-2">
           {label}
@@ -421,10 +424,12 @@ function ColumnsMenu<K extends string = string>({
   return (
     <CustomizeMenu<K>
       label="Columns"
+      // Three columns side by side: nothing like the Filters funnel (owner, 12/08/2026).
+      icon={<Columns3Icon aria-hidden="true" />}
       itemsLabel={itemsLabel}
       searchPlaceholder={searchPlaceholder}
       className={cn(
-        "size-9! min-w-0 grow-0! shrink-0 justify-center gap-0 p-0 [&_[data-toolbar-label]]:sr-only [&_[data-toolbar-chevron]]:hidden",
+        "size-9! min-w-0 grow-0! shrink-0 basis-9! justify-center gap-0 p-0 [&_[data-toolbar-label]]:sr-only [&_[data-toolbar-chevron]]:hidden",
         className
       )}
       {...props}
