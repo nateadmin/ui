@@ -5,7 +5,7 @@ import { CheckIcon, ChevronRightIcon, MinusIcon, MoreVerticalIcon } from "lucide
 import { cn } from "@/lib/utils"
 import { useTextWidth } from "@/lib/text-width"
 import { Button } from "@/components/ui/button"
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 /*
@@ -61,6 +61,11 @@ type DataListColumn<T> = {
    * rather than squeeze a column.
    */
   width?: "auto" | "fit" | "grow"
+  /**
+   * A set width in px, for a column whose cell is a field and not text (a notes box): the column is
+   * this wide whatever its rows hold, until the person drags it. `notesColumn` sets it.
+   */
+  size?: number
   /** Kept for pages that set it; a column is never squeezed, so it has no effect. */
   minWidth?: string
   /** Widest the column gets. Every column has one: 14rem for "fit", 24rem for "grow", 20rem for "auto". */
@@ -591,10 +596,14 @@ function DataList<T>({
      moves a column. A column without `text` keeps the browser's max-content width and can shift. */
   const textWidth = useTextWidth()
   const sizeRows = sizeFrom ?? rows
-  const shapeKey = columns.map((c) => `${c.id}:${c.width ?? "auto"}:${c.maxWidth ?? ""}:${c.minWidth ?? ""}:${!!c.text}`).join("|")
+  const shapeKey = columns.map((c) => `${c.id}:${c.width ?? "auto"}:${c.size ?? ""}:${c.maxWidth ?? ""}:${c.minWidth ?? ""}:${!!c.text}`).join("|")
   const widths = React.useMemo(() => {
     const out: Record<string, number | null> = {}
     for (const c of columns) {
+      if (c.size != null) {
+        out[c.id] = c.size
+        continue
+      }
       if (!c.text) {
         out[c.id] = null
         continue
@@ -633,7 +642,7 @@ function DataList<T>({
   React.useEffect(() => {
     if (process.env.NODE_ENV === "production") return
     for (const c of columns) {
-      if (!c.text) console.warn(`DataList: column "${c.id}" has no text(), so its width comes from the rows on screen and can move on a page turn or a sort. Give every column a text().`)
+      if (!c.text && c.size == null) console.warn(`DataList: column "${c.id}" has no text(), so its width comes from the rows on screen and can move on a page turn or a sort. Give every column a text().`)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapeKey])
@@ -779,13 +788,22 @@ function DataList<T>({
 
   const header =
     headerStyle === "hidden" ? null : (
-      <div
-        role="row"
-        className={cn(
-          "sticky top-0 z-10 col-span-full grid h-9 grid-cols-subgrid items-center px-3",
-          cards ? "bg-background" : "bg-card border-border/40 border-b",
-          caps ? "text-[11px] font-semibold tracking-wide uppercase" : "text-[11px] font-medium",
-        )}
+      /* A right-click on the titles offers to give every dragged column back to the list (owner,
+         12/08/2026): the saved widths are cleared and the list is responsive again. */
+      <ContextMenu>
+      <ContextMenuTrigger
+        data-list-head=""
+        onContextMenu={(e) => e.stopPropagation()}
+        render={
+          <div
+            role="row"
+            className={cn(
+              "sticky top-0 z-10 col-span-full grid h-9 grid-cols-subgrid items-center px-3",
+              cards ? "bg-background" : "bg-card border-border/40 border-b",
+              caps ? "text-[11px] font-semibold tracking-wide uppercase" : "text-[11px] font-medium",
+            )}
+          />
+        }
       >
         {columns.map((c, i) => {
           const active = sort?.column === c.id
@@ -867,7 +885,13 @@ function DataList<T>({
             <span className="sr-only">Actions</span>
           </div>
         ) : null}
-      </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem disabled={!sheet} onClick={() => commitWidths({})}>
+          Reset column widths
+        </ContextMenuItem>
+      </ContextMenuContent>
+      </ContextMenu>
     )
 
   const renderRow = (row: T, depth: number, last = false) => {
@@ -1096,7 +1120,9 @@ function DataList<T>({
                   render={<div ref={desktop} className={windowClass} />}
                   onContextMenuCapture={(e) => {
                     const onRow = e.target instanceof Element && !!e.target.closest("[data-row-id]")
-                    if (!onRow && picked.length === 0) e.stopPropagation()
+                    // The titles have their own menu (reset column widths); let the click reach it.
+                    const onHead = e.target instanceof Element && !!e.target.closest("[data-list-head]")
+                    if (!onRow && !onHead && picked.length === 0) e.stopPropagation()
                   }}
                 >
                   {grid}
@@ -1319,6 +1345,61 @@ function ListTextarea({
   )
 }
 
+/** How wide a notes column starts out (owner, 12/08/2026). The person can drag it wider. */
+const NOTES_WIDTH = 200
+
+/**
+ * The notes column of a list: a ListTextarea in every row, 200px wide by default whatever the notes
+ * say, with no scroll bar inside the box. Return null from `value` for a row that takes no note (a
+ * sub-row). Use it on every list that has notes, so they all start the same.
+ */
+function notesColumn<T>({
+  id = "notes",
+  header = "Notes",
+  value,
+  onValueChange,
+  saving,
+  label,
+  fieldClassName,
+  maxLength,
+}: {
+  id?: string
+  header?: React.ReactNode
+  /** The row's note, or null when the row has no notes box. */
+  value: (row: T) => string | null
+  /** Called with the new text when the person leaves the box. */
+  onValueChange: (row: T, value: string) => void
+  /** True while the app is saving this row's note. */
+  saving?: (row: T) => boolean
+  /** What a screen reader calls the box, such as "Notes for Acme". */
+  label?: (row: T) => string
+  /** Extra classes for a row's box, such as a tint. */
+  fieldClassName?: (row: T) => string | undefined
+  maxLength?: number
+}): DataListColumn<T> {
+  return {
+    id,
+    header,
+    size: NOTES_WIDTH,
+    interactive: true,
+    text: (row) => value(row) ?? "",
+    cell: (row) => {
+      const note = value(row)
+      if (note == null) return null
+      return (
+        <ListTextarea
+          value={note}
+          aria-label={label?.(row) ?? "Notes"}
+          saving={saving?.(row) ?? false}
+          maxLength={maxLength}
+          className={fieldClassName?.(row)}
+          onValueChange={(next) => onValueChange(row, next)}
+        />
+      )
+    },
+  }
+}
+
 /** Shown when a cell has no value. */
 function ListNone() {
   return (
@@ -1414,6 +1495,7 @@ export {
   ListNone,
   ListNumber,
   ListTextarea,
+  notesColumn,
   ListTitle,
   SortIcon,
   formatListDate,
