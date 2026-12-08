@@ -241,7 +241,7 @@ const placements = new WeakMap<object, { order: string[]; name: string | undefin
  *   <DataList columns={cols.columns} ... />
  *
  * Every titled column can be moved and hidden, the first one included (owner, 12/08/2026). So can the
- * select circle ("Select") and the row menu ("Actions") when the list has them: DataList draws them
+ * select circle ("Multi-select") and the row menu ("Actions") when the list has them: DataList draws them
  * where the person put them, as long as it is handed `cols.columns` itself. A column with no text
  * title and no `label` cannot be chosen and keeps its place; `pinned` adds more that always show,
  * and `optional` names columns that are off until the person ticks them.
@@ -299,7 +299,7 @@ function useListColumns<T>(
     placements.set(shown, { order: full, name: columns[0]?.id, report })
     const inMenu = (id: string) => (id === SELECT_COLUMN ? has.select : id === ACTIONS_COLUMN ? has.actions : true)
     const labelOf = (id: string) =>
-      id === SELECT_COLUMN ? "Select" : id === ACTIONS_COLUMN ? "Actions" : columnLabel(choosable.find((c) => c.id === id) as DataListColumn<never>)
+      id === SELECT_COLUMN ? "Multi-select" : id === ACTIONS_COLUMN ? "Actions" : columnLabel(choosable.find((c) => c.id === id) as DataListColumn<never>)
     return {
       columns: shown,
       menu: {
@@ -728,14 +728,14 @@ function DataList<T>({
         const el = heads[k]
         if (!el) return
         const pad = (k === 0 ? 12 : 0) + (k === columns.length - 1 && !heads[k + 1] ? 12 : 0)
-        frozen[c.id] = Math.max(16, two(el.getBoundingClientRect().width + pad))
+        frozen[c.id] = Math.max(16, two(el.getBoundingClientRect().width + pad - movedSelect(c.id)))
       })
       base = frozen
     }
     // Wide gaps become room inside the columns, so every edge can be dragged across all the room there is.
     base = tightenGaps(base, columns)
     // The track is the cell plus the row's padding on the first and last column.
-    const startW = base[id] ?? head.getBoundingClientRect().width + edge
+    const startW = base[id] ?? head.getBoundingClientRect().width + edge - movedSelect(id)
     const startPad = base[padKey(id)] ?? 0
     let px = startW
     let pad = startPad
@@ -743,7 +743,7 @@ function DataList<T>({
       // No narrower than MIN_DRAG (plus what the first column carries in front of its text), or than it
       // already is. The pointer's whole pixels are added to the width as it is, so nothing jumps by a
       // part of a pixel when the drag begins.
-      const least = MIN_DRAG + (id === columns[0]?.id ? 12 : 0) + slots(id) * 40
+      const least = MIN_DRAG + (id === columns[0]?.id ? 12 : 0) + slots(id) * 40 - movedSelect(id)
       px = Math.max(Math.min(least, startW), Math.round((startW + Math.round(ev.clientX - startX)) * 100) / 100)
       // Narrower uses up the column's empty room first; wider never adds to it.
       pad = Math.max(0, Math.min(startPad, startPad - (startW - px)))
@@ -823,6 +823,11 @@ function DataList<T>({
   /** Parts drawn in front of a column's content, each 1rem wide plus the 1.5rem gap. */
   const leadSlots = (id: string) => (arrowOn(id) ? 1 : 0) + (selectOn(id, "lead") ? 1 : 0)
   const slots = (id: string) => leadSlots(id) + (selectOn(id, "trail") ? 1 : 0)
+  /* A width the person dragged is the column's own. The select circle the person moved onto a column
+     is added on top of it, so the column's title and values keep their room (owner, 12/08/2026: with
+     the circle on the last column its title was squeezed out and the circle sat over the wrong place).
+     In its usual place, in front of the first column, the circle has always been part of that width. */
+  const movedSelect = (id: string) => (selectHost?.id === id && !(selectHost.side === "lead" && id === columns[0]?.id) ? 40 : 0)
   const picked = selected ?? []
   const anchor = React.useRef<string | null>(null)
   const ids = rows.map(getRowId)
@@ -958,7 +963,7 @@ function DataList<T>({
   const capOf = (c: DataListColumn<never>) => c.maxWidth ?? (c.width === "grow" ? "24rem" : c.width === "fit" ? "14rem" : "20rem")
   const fixedTrack = (c: DataListColumn<never>, lead: string) => {
     // A width the person dragged is the whole track, as is.
-    if (sized[c.id] != null) return `${sized[c.id]}px`
+    if (sized[c.id] != null) return `${(sized[c.id] ?? 0) + movedSelect(c.id)}px`
     const w = widths[c.id]
     if (w == null) return track(c, lead)
     // Exactly its settled width, capped; never squeezed below it.
@@ -1118,10 +1123,11 @@ function DataList<T>({
   /* The last column of a sheet is as wide as it was dragged, like every other (owner, 12/08/2026): its
      track still runs to the window's edge so the rows do, but its content and its line stay at its own
      width instead of being stuck to the right. */
-  const lastBox = (id: string, i: number): React.CSSProperties | undefined => {
+  const lastBox = (id: string, i: number, withSelect = false): React.CSSProperties | undefined => {
     const w = sized[id]
     if (!sheet || w == null || i === 0 || i !== columns.length - 1) return undefined
-    return { width: Math.max(0, w - (showEnd ? 0 : 12)), justifySelf: "start" }
+    // The title carries the select circle inside its box; a row's circle sits beside the value's box.
+    return { width: Math.max(0, w - (showEnd ? 0 : 12) + (withSelect ? movedSelect(id) : 0)), justifySelf: "start" }
   }
   /* Where a column's line is drawn before the list is a sheet (owner, 12/08/2026). The line is the
      column's right edge, and it is drawn where that edge will be once the list is dragged (see
@@ -1210,7 +1216,7 @@ function DataList<T>({
               aria-sort={
                 c.sortable ? (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none") : undefined
               }
-              style={lastBox(c.id, i)}
+              style={lastBox(c.id, i, true)}
               className="relative min-w-0 select-none"
             >
               {i > 0 && lineSide(i - 1) === "next" ? grip(i - 1, "next") : null}
