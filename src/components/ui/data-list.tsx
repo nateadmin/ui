@@ -550,7 +550,10 @@ function SortIcon({ dir }: { dir: "asc" | "desc" | null }) {
 
 /** Three-dot button that opens a row's actions. The menu itself is only set up
     on the first click or focus, so a page of 2,000 rows stays fast. */
-function RowMenu({ label, children }: { label: string; children: React.ReactNode }) {
+/* The menu opens toward the list (owner, 12/08/2026): at the list's right edge it hangs from the
+   button's right side and runs left; anywhere else it hangs from the button's left side and runs right,
+   so it never covers what is left of the list (the sidebar, when Actions is the first column). */
+function RowMenu({ label, align = "end", children }: { label: string; align?: "start" | "end"; children: React.ReactNode }) {
   const [ready, setReady] = React.useState(false)
   const [open, setOpen] = React.useState(false)
   const viaFocus = React.useRef(false)
@@ -602,7 +605,7 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
       >
         <MoreVerticalIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+      <DropdownMenuContent align={align}>{children}</DropdownMenuContent>
     </DropdownMenu>
   )
 }
@@ -791,6 +794,7 @@ function DataList<T>({
       if (hasMenu) shownIds.push(id)
     } else if (givenById.has(id)) shownIds.push(id)
   }
+  const actionsLast = shownIds[shownIds.length - 1] === ACTIONS_COLUMN
   const actionsColumn: DataListColumn<T> = {
     id: ACTIONS_COLUMN,
     header: actionsLabel,
@@ -798,12 +802,12 @@ function DataList<T>({
     interactive: true,
     overflow: "visible",
     // At the list's right edge the menu stays against the edge, its title over it.
-    align: shownIds[shownIds.length - 1] === ACTIONS_COLUMN ? "end" : "start",
+    align: actionsLast ? "end" : "start",
     text: () => "",
     // A row whose menu has no items (a payment line under a merchant) shows no button; the slot stays.
     cell: (row) => {
       const items = rowMenu?.(row)
-      return items == null || items === false ? <span aria-hidden="true" className="-my-1 inline-block h-8 w-8" /> : <RowMenu label="Row actions">{items}</RowMenu>
+      return items == null || items === false ? <span aria-hidden="true" className="-my-1 inline-block h-8 w-8" /> : <RowMenu label="Row actions" align={actionsLast ? "end" : "start"}>{items}</RowMenu>
     },
   }
   const columns: DataListColumn<T>[] = shownIds.flatMap((id) => {
@@ -1165,7 +1169,11 @@ function DataList<T>({
           "absolute inset-y-0 z-20 cursor-col-resize touch-none",
           // The last column's line sits 10px past the column with its grip to the left of it, so nothing
           // sticks out past the row (that drew a sideways scroll bar with nothing to scroll).
-          k === columns.length - 1
+          // A column carrying the select circle after it ends before the circle: its line, and the edge to
+          // drag, sit in the middle of the space between its values and the circle, not past the circle.
+          selectOn(c.id, "trail")
+            ? "right-5 w-4 after:left-1/2"
+            : k === columns.length - 1
             ? "-right-2.5 w-3 after:right-0"
             : side === "own"
               ? "right-[calc(var(--col-gap)/-2-8px)] w-4 after:left-1/2"
@@ -1389,7 +1397,7 @@ function DataList<T>({
             </div>
           )
           return (
-            <div key={c.id} role="cell" className="flex min-w-0 items-center gap-(--gap)">
+            <div key={c.id} role="cell" style={lastBox(c.id, i, true)} className="flex min-w-0 items-center gap-(--gap)">
               {arrowOn(c.id) ? (
                 <div className="flex shrink-0">
                   <button
