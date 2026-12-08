@@ -1,5 +1,26 @@
 # @nateadmin/ui
 
+## 0.29.0
+
+### Minor Changes
+
+- 7c91272: DataList: a click on a row that has sub-rows opens or closes them, on every list (`foldOnRowClick={false}` to keep `onRowClick` on such a row). DateRangePicker: the Presets chips are 12px and never wrap onto two lines, and the menu is a little wider (28rem).
+- 6b89300: DataList: every column can be resized by dragging its right edge in the title row (double-click to reset); `columnWidths` and `onColumnWidthsChange` let a page save the widths per person. Toolbar: every field on a bar is 36px tall, an app's own picker included.
+- a036c49: DataList: a text column ("fit", "grow") is as wide as two thirds of its values need, plus 30%, up to its maxWidth. A few long outliers no longer set the width; they are cut with "..." and show whole on hover. Numbers, dates and badges keep their widest value.
+- 77e42e7: DataList: `notesColumn()` builds a list's notes column, 200px wide by default with no scroll bar inside the box, and a column can take `size` (px) for a set width. Lists with notes no longer size the column from the longest note.
+- ec96171: Toolbar stays on one row as long as it can: when the parts do not fit it goes tight (every field starts from 7rem and shares the row) before it wraps, and a wrapped row of buttons alone fills the row. New `ToolbarField` for an app's own picker on a bar, sized by the bar. A page sets no widths on toolbar parts.
+
+### Patch Changes
+
+- 3a232a8: ToolbarFoldAll is icon only on every bar: a 36px square with Expand All / Collapse All as its hover tip and screen reader name.
+- 010204c: DataList: the first drag on a list no longer makes the columns jump. The widths and the space between columns are frozen exactly as drawn before the edge moves, and the list is drawn from those while dragging, not only on release.
+- eb8f9d9: DataList: a column narrower than its text or title runs over the gap beside it before it is cut.
+- 4e9a300: DataList: a column narrower than its content is cut exactly where the next column's content starts in that row, measured on screen, so text never draws over a neighbour or its sort arrows. A title that does not fit is cut with "…" and keeps its sort arrows. Each column edge shows a short, faint separator line in the title row where the resize grip is.
+- 77e42e7: DataList: right-click the title row and choose "Reset column widths" to clear every dragged width and make the list responsive again.
+- 48e7dd7: DataList: the sideways scroll bar goes away as soon as nothing scrolls (it is measured again on every draw, and the last column's drag edge no longer sticks out past the row).
+- 0b8be67: DataList: once a person drags a column the list behaves like a sheet. Every column is fixed where it is drawn, a drag moves only that column's edge and the columns to its right, and the spacing of the other columns no longer changes. A column narrower than its text now runs into the next column's empty room and is cut only 6px short of the next column's text, not at its edge.
+- df45365: ListTextarea shows no scroll bar inside the box; a long note still scrolls.
+
 ## 0.28.7
 
 ### Patch Changes
