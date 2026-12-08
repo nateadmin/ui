@@ -30,7 +30,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -63,7 +62,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
  *     <ToolbarDateRange />     From / To pickers plus presets (Today, 7 days, ...)
  *     <ToolbarCount />         "6,113 rows"
  *     <ToolbarFilter />        one per filter, single or multi-select
- *     <ToolbarFilterDialog />  the Filters button (a funnel, icon only) that opens every filter in a dialog
+ *     <ToolbarFilterDialog />  the Filters button (a funnel, icon only) that drops every filter down under it
  *     <ToolbarActions>         pushed to the right edge
  *       <Button>New project</Button>
  *     </ToolbarActions>
@@ -172,7 +171,7 @@ function Toolbar({
         // on aria-hidden: an open popup marks every other part aria-hidden for screen readers, and keying on
         // it handed the open picker all the free room, so the bar moved on every click (owner, 11/30/2026:
         // nothing on the bar ever changes width).
-        "[&:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot]))]:grow-[1000]",
+        "[&:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not([data-slot=button]):not(button:not([data-slot]))]:grow-[1000]",
         // Tight (see above): every field, the search too, starts from 7rem, then they share the row. The date
         // range keeps its own width, it never cuts a date.
         "[&[data-tight]:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot])):not([data-slot=toolbar-search]):not([data-slot=date-range-trigger])]:basis-28",
@@ -186,12 +185,13 @@ function Toolbar({
         // as open tabs come second, after the search (the Collections queue). Every other part keeps its place.
         "[&>[data-slot=toolbar-report-library]]:-order-3 [&>[data-slot=toolbar-views]]:-order-3 [&>[data-slot=toolbar-saved-views]]:-order-3 [&>[data-slot=toolbar-tabs][data-dropdown]]:-order-3",
         "[&>[data-slot=toolbar-search]]:-order-2 [&>[data-slot=toolbar-tabs]:not([data-dropdown])]:-order-1",
-        // Where the closing parts sit, on every bar (owner, 12/08/2026): Status, the date range, Filters,
-        // Columns, then the page's own buttons, and Export all the way to the right. Each of the five is a
-        // 36px icon square, so people learn the icons and the bar keeps its room for the search and tabs.
-        "[&>[data-slot=toolbar-filter][data-status]]:order-1 [&>[data-slot=date-range-trigger]]:order-2 [&>[data-slot=toolbar-filter-dialog]]:order-3 [&>[data-slot=customize-menu-trigger]]:order-4",
-        // A page's own button set straight on the bar (Add user) sits with the actions, after the squares.
-        "[&>[data-slot=button]]:order-5 [&>[data-slot=toolbar-actions]]:order-5 [&>[data-slot=toolbar-export]]:order-6 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
+        // The icon squares are one group at the bar's right end, with nothing between them (owner,
+        // 12/08/2026): Expand All, Status, the date range, Filters, Columns, and Export all the way to the
+        // right. Every part with a name on it (fields, dropdowns, Chat, Add user, the page's own actions)
+        // sits before the group. People learn the icons, and the bar keeps its room for the search and tabs.
+        "[&>[data-slot=toolbar-fold-all]]:order-1 [&>[data-slot=toolbar-filter][data-status]]:order-2 [&>[data-slot=date-range-trigger]]:order-3 [&>[data-slot=toolbar-filter-dialog]]:order-4 [&>[data-slot=customize-menu-trigger]]:order-5",
+        // Export alone in the actions slot is still the last square.
+        "[&>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-6 [&>[data-slot=toolbar-export]]:order-6 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
         // One height for every field on a bar, 36px (owner, 12/08/2026: an app's own ISO and Underwriter
         // pickers sat at 32px beside 36px filters). It reaches a picker however the page wrapped it.
         "[&_[data-slot=combobox-chips]]:min-h-9 [&_[data-slot=input]]:h-9 [&_[data-slot=select-trigger]]:h-9! [&_[data-slot=combobox-trigger]]:h-9",
@@ -938,7 +938,7 @@ function ToolbarFilter(props: ToolbarFilterProps) {
         searchPlaceholder={label ? `Search ${label.toLowerCase()}` : "Search"}
         aria-label={label}
         // The long list's own trigger: the same square, in Status's place, without its arrow.
-        className={cn(status ? "relative order-1 size-9! min-w-0 shrink-0 grow-0! basis-9! justify-center gap-0 overflow-visible p-0! [&>[data-toolbar-chevron]]:hidden" : triggerClass, className)}
+        className={cn(status ? "relative order-2 size-9! min-w-0 shrink-0 grow-0! basis-9! justify-center gap-0 overflow-visible p-0! [&>[data-toolbar-chevron]]:hidden" : triggerClass, className)}
         trigger={status ? statusFace : (
           <>
             {icon ?? (
@@ -1433,6 +1433,7 @@ function ToolbarFilterDialog({
   }
   const showColumns = !!columns?.length && !!onConditionsChange
 
+  const [open, setOpen] = React.useState(false)
   const toggle = (group: ToolbarFilterGroup, option: string) => {
     if (allByDefault(group)) {
       const all = group.options.map((o) => o.value)
@@ -1452,9 +1453,11 @@ function ToolbarFilterDialog({
     onValuesChange({ ...values, [group.id]: next })
   }
 
+  // A dropdown under its button, like Columns and every other part of a bar (owner, 12/08/2026: it was
+  // the one part that opened as a modal over the page). The list stays in view behind it.
   return (
-    <Dialog>
-      <DialogTrigger
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
         render={
           // Icon only on every bar, a 36px square (owner, 12/08/2026), like Columns and Expand All: the
           // word is for screen readers and the hover tip, and the count sits on the icon's corner.
@@ -1480,13 +1483,18 @@ function ToolbarFilterDialog({
           {count}
           <span className="sr-only"> active</span>
         </span>
-      </DialogTrigger>
-      <DialogContent className={showColumns ? "sm:max-w-xl" : "sm:max-w-lg"}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
-        </DialogHeader>
-        <div className="-mx-4 max-h-[60vh] flex flex-col gap-5 overflow-y-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        data-slot="toolbar-filter-menu"
+        aria-label={title}
+        className={cn("max-w-[calc(100vw-1rem)] gap-3 p-4", showColumns ? "w-[36rem]" : "w-[30rem]")}
+      >
+        <div className="flex flex-col gap-1">
+          <div className="text-sm font-medium">{title}</div>
+          {description ? <p className="text-muted-foreground text-xs">{description}</p> : null}
+        </div>
+        <div className="-mx-4 max-h-[min(60vh,calc(var(--available-height)-8rem))] flex flex-col gap-5 overflow-y-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {filters.map((group) => (
             <fieldset
               key={group.id}
@@ -1577,7 +1585,7 @@ function ToolbarFilterDialog({
           ) : null}
           {children}
         </div>
-        <DialogFooter>
+        <div className="flex items-center justify-end gap-2 border-t pt-3">
           <Button
             variant="ghost"
             disabled={count === 0}
@@ -1592,10 +1600,10 @@ function ToolbarFilterDialog({
           >
             Clear all
           </Button>
-          <DialogClose render={<Button />}>Done</DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <Button onClick={() => setOpen(false)}>Done</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 
