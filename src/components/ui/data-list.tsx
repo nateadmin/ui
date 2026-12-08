@@ -1219,6 +1219,9 @@ function ListTextarea({
       className={cn(
         "border-input dark:bg-input/30 placeholder:text-muted-foreground block min-h-16 w-full resize-y rounded-md border bg-transparent px-2 py-1 text-sm outline-none disabled:opacity-50",
         "sf-focus",
+        // No scroll bar inside the box (owner, 12/08/2026): a long note still scrolls with the wheel,
+        // the keys or by dragging the corner taller.
+        "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
     />
