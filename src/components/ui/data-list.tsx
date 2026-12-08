@@ -1,13 +1,19 @@
 "use client"
 
 import * as React from "react"
-import { CheckIcon, ChevronRightIcon, MinusIcon, MoreVerticalIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, MinusIcon, MoreVerticalIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useTextWidth } from "@/lib/text-width"
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { ColumnsMenu } from "@/components/ui/customize-menu"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 /*
  * DataList: the list under a toolbar, built from columns.
@@ -97,6 +103,17 @@ type DataListColumn<T> = {
   hideOnMobile?: boolean
   /** The column's name in the Columns menu when `header` is not plain text (see useListColumns). */
   label?: string
+  /**
+   * A small dropdown beside the column title, for a choice that changes what the column shows (a unit:
+   * Days, Weeks, Months). The title still sorts; the chevron opens the menu. The page saves the choice.
+   * An option's `short` ("wk") shows beside the chevron while it is chosen.
+   */
+  headerMenu?: {
+    "aria-label": string
+    value: string
+    options: { value: string; label: string; short?: string }[]
+    onValueChange: (value: string) => void
+  }
 }
 
 type DataListProps<T> = {
@@ -534,6 +551,41 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
   )
 }
 
+/** The small dropdown beside a column title (DataListColumn.headerMenu). */
+function HeadMenu({ menu, caps }: { menu: NonNullable<DataListColumn<never>["headerMenu"]>; caps: boolean }) {
+  const short = menu.options.find((o) => o.value === menu.value)?.short
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            data-slot="data-list-head-menu"
+            aria-label={menu["aria-label"]}
+            className={cn(
+              "text-muted-foreground hover:text-foreground ml-0.5 inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded py-0.5 pl-0.5 outline-none sf-focus",
+              caps && "uppercase",
+            )}
+            onClick={(e) => e.stopPropagation()}
+          />
+        }
+      >
+        {short ? <span>{short}</span> : null}
+        <ChevronDownIcon aria-hidden="true" className="size-3" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-28">
+        <DropdownMenuRadioGroup value={menu.value} onValueChange={(next) => menu.onValueChange(String(next))}>
+          {menu.options.map((o) => (
+            <DropdownMenuRadioItem key={o.value} value={o.value}>
+              {o.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 const rowHeight = {
   compact: "min-h-9 py-1",
   default: "min-h-10 py-1.5",
@@ -745,6 +797,10 @@ function DataList<T>({
       }
       const title = typeof c.header === "string" ? c.header : ""
       let w = textWidth(title, 600, 11, 0.5) + (c.sortable ? 20 : 0)
+      if (c.headerMenu) {
+        const short = c.headerMenu.options.find((o) => o.value === c.headerMenu!.value)?.short ?? ""
+        w += 18 + (short ? textWidth(short, 600, 11, 0.5) + 2 : 0)
+      }
       // A text column ("fit", "grow") is as wide as two thirds of its values need (owner, 12/08/2026): a
       // few long names no longer set the width for everyone, they are cut with "..." instead. When more
       // than a third are long the column goes on out to its maxWidth as before. Empty cells are not
@@ -1087,6 +1143,7 @@ function DataList<T>({
               ) : (
                 <span className={cn("truncate", caps ? "text-foreground/80" : "text-muted-foreground")}>{c.header}</span>
               )}
+              {c.headerMenu ? <HeadMenu menu={c.headerMenu} caps={caps} /> : null}
               </div>
             </div>
           )
