@@ -359,27 +359,35 @@ const MIN_DRAG = 24
 /**
  * A sheet has no wide gaps (owner, 12/08/2026). When a list is first dragged its columns were sharing
  * the free room as wide gaps; a wide gap is room no drag could take away, so an edge stopped with
- * empty space still beside it. The extra room of each gap is handed to the column on its left, which
- * can then be dragged over all of it. A column whose content is not at the left (numbers, a centred
- * tick) keeps that room as empty space on its right, so nothing moves by a pixel; dragging the column
- * narrower uses that space up first.
+ * empty space still beside it. The extra room of each gap is handed to one of the two columns beside
+ * it, whichever can take it without its content moving: the column on the left when its content sits
+ * at its left, else the column on the right when its content sits at its right (numbers). Only when
+ * neither can (numbers followed by text) does the left column keep the room as empty space on its
+ * right; dragging that column narrower uses the space up first. Nothing moves by a pixel.
  */
 function tightenGaps(
   base: Record<string, number>,
   columns: { id: string; align?: "start" | "center" | "end" }[],
-  trailing: boolean,
 ): Record<string, number> {
   const gap = base[GAP_KEY] ?? SHEET_GAP
   const extra = Math.round((gap - SHEET_GAP) * 100) / 100
   if (extra <= 0) return base
+  const two = (n: number) => Math.round(n * 100) / 100
   const next: Record<string, number> = { ...base, [GAP_KEY]: SHEET_GAP }
-  columns.forEach((c, k) => {
-    const width = next[c.id]
-    // The last column has no gap after it, unless the row's menu follows.
-    if (width == null || (k === columns.length - 1 && !trailing)) return
-    next[c.id] = Math.round((width + extra) * 100) / 100
-    if (c.align === "end" || c.align === "center") next[padKey(c.id)] = Math.round(((next[padKey(c.id)] ?? 0) + extra) * 100) / 100
-  })
+  // One gap after every column but the last; the room after the last column is the list's own.
+  for (let k = 0; k < columns.length - 1; k += 1) {
+    const left = columns[k]
+    const right = columns[k + 1]
+    if (!left || !right) continue
+    const lw = next[left.id]
+    const rw = next[right.id]
+    if ((left.align ?? "start") === "start" && lw != null) next[left.id] = two(lw + extra)
+    else if (right.align === "end" && rw != null) next[right.id] = two(rw + extra)
+    else if (lw != null) {
+      next[left.id] = two(lw + extra)
+      next[padKey(left.id)] = two((next[padKey(left.id)] ?? 0) + extra)
+    }
+  }
   return next
 }
 
@@ -583,9 +591,13 @@ function DataList<T>({
     setOwnWidths(next)
     onColumnWidthsChange?.(next)
   }
-  const startResize = (e: React.PointerEvent<HTMLElement>, id: string, edge: number) => {
-    const head = e.currentTarget.parentElement
-    if (!head) return
+  const startResize = (e: React.PointerEvent<HTMLElement>, index: number) => {
+    const id = columns[index]?.id
+    // The grip may sit in the next column's title (see lineSide), so the column's own title is found by its place in the row.
+    const titles = Array.from(e.currentTarget.closest("[data-list-head]")?.children ?? []) as HTMLElement[]
+    const head = titles[index]
+    if (!head || id == null) return
+    const edge = (index === 0 ? 12 : 0) + (index === columns.length - 1 && !showEnd ? 12 : 0)
     e.preventDefault()
     e.stopPropagation()
     const handle = e.currentTarget
@@ -597,7 +609,7 @@ function DataList<T>({
        begins, and from here on a drag moves only that column's own edge and what is to its right. */
     let base = setWidths
     if (!columns.some((c) => base[c.id] != null)) {
-      const heads = Array.from(head.parentElement?.children ?? []) as HTMLElement[]
+      const heads = titles
       const two = (n: number) => Math.round(n * 100) / 100
       const frozen: Record<string, number> = {}
       const first = heads[0]?.getBoundingClientRect()
@@ -612,15 +624,18 @@ function DataList<T>({
       base = frozen
     }
     // Wide gaps become room inside the columns, so every edge can be dragged across all the room there is.
-    base = tightenGaps(base, columns, showEnd)
+    base = tightenGaps(base, columns)
     // The track is the cell plus the row's padding on the first and last column.
     const startW = base[id] ?? head.getBoundingClientRect().width + edge
     const startPad = base[padKey(id)] ?? 0
     let px = startW
     let pad = startPad
     const move = (ev: PointerEvent) => {
-      // No narrower than MIN_DRAG, or than it already is (a two-letter column starts out narrower).
-      px = Math.max(Math.min(MIN_DRAG, startW), Math.round(startW + ev.clientX - startX))
+      // No narrower than MIN_DRAG (plus what the first column carries in front of its text), or than it
+      // already is. The pointer's whole pixels are added to the width as it is, so nothing jumps by a
+      // part of a pixel when the drag begins.
+      const least = MIN_DRAG + (id === columns[0]?.id ? 12 + leadCount * 40 : 0)
+      px = Math.max(Math.min(least, startW), Math.round((startW + Math.round(ev.clientX - startX)) * 100) / 100)
       // Narrower uses up the column's empty room first; wider never adds to it.
       pad = Math.max(0, Math.min(startPad, startPad - (startW - px)))
       setDragWidth({ id, px, base: { ...base, [padKey(id)]: pad } })
@@ -852,6 +867,8 @@ function DataList<T>({
       cell.style.marginRight = ""
     }
     reached.current = []
+    // A sheet's columns end at their lines: nothing is measured and nothing runs into a neighbour (see reachClass).
+    if (sheet) return
     const side = new Map(columns.map((c) => [c.id, c.overflow === "visible" ? "none" : c.align ?? "start"]))
     const idOf = (cell: HTMLElement) => cell.dataset.col ?? cell.dataset.head ?? ""
     const range = document.createRange()
@@ -928,6 +945,67 @@ function DataList<T>({
       }
     }
   })
+  /* In a sheet a column's content stops at the column's own lines (owner, 12/08/2026). The lines sit in
+     the middle of the 24px between columns; content that does not fit runs to 2px short of the line on
+     the side it overflows to, the same for the title and every row, and is cut there. It never crosses
+     a line, so nothing overlaps and no neighbour changes when a column is dragged. */
+  const reachClass = (c: { align?: "start" | "center" | "end"; overflow?: string }, i: number) =>
+    !sheet || c.overflow === "visible" || i === columns.length - 1 ? "" : c.align === "end" ? "-ml-2.5" : c.align === "center" ? "" : "-mr-2.5"
+  /* The last column of a sheet is as wide as it was dragged, like every other (owner, 12/08/2026): its
+     track still runs to the window's edge so the rows do, but its content and its line stay at its own
+     width instead of being stuck to the right. */
+  const lastBox = (id: string, i: number): React.CSSProperties | undefined => {
+    const w = sized[id]
+    if (!sheet || w == null || i === 0 || i !== columns.length - 1) return undefined
+    return { width: Math.max(0, w - (showEnd ? 0 : 12)), justifySelf: "start" }
+  }
+  /* Where a column's line is drawn before the list is a sheet (owner, 12/08/2026). The line is the
+     column's right edge, and it is drawn where that edge will be once the list is dragged (see
+     tightenGaps), so it does not jump when the first drag begins: just before the next column when this
+     column can take the room between them (text, at its left), and just after this column when the
+     next one takes it (numbers followed by numbers). "next" lines are drawn from the next column's
+     title, 12px before it; "own" lines from this column's title, 12px after it. In a sheet the two are
+     the same place: the middle of the 24px between columns. */
+  const lineSide = (k: number): "own" | "next" => {
+    const left = columns[k]
+    const right = columns[k + 1]
+    if (!left || !right) return "own"
+    return (left.align ?? "start") !== "start" && right.align === "end" ? "own" : "next"
+  }
+  /* A column's right edge: drag to set its width, double-click to give it back to the list. The line
+     is always there, on every column including the last, light like the lines between rows but plain to
+     see, so the edge to drag is never hunted for (owner, 12/08/2026). It grows and darkens under the
+     pointer. */
+  const grip = (k: number, side: "own" | "next") => {
+    const c = columns[k]
+    if (!c) return null
+    return (
+      <span
+        key={`grip-${c.id}`}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={`Resize ${typeof c.header === "string" ? c.header : "column"}`}
+        title="Drag to resize, double-click to reset"
+        data-slot="data-list-resize"
+        data-resize={c.id}
+        onPointerDown={(e) => startResize(e, k)}
+        onDoubleClick={() => resetWidth(c.id)}
+        onClick={(e) => e.stopPropagation()}
+        className={cn(
+          "absolute inset-y-0 z-20 cursor-col-resize touch-none",
+          // The last column's line sits 10px past the column with its grip to the left of it, so nothing
+          // sticks out past the row (that drew a sideways scroll bar with nothing to scroll).
+          k === columns.length - 1
+            ? "-right-2.5 w-3 after:right-0"
+            : side === "own"
+              ? "right-[calc(var(--col-gap)/-2-8px)] w-4 after:left-1/2"
+              : "left-[calc(var(--col-gap)/-2-8px)] w-4 after:left-1/2",
+          "after:bg-foreground/15 hover:after:bg-foreground/40 after:absolute after:inset-y-1 after:w-px after:transition-all hover:after:inset-y-0",
+          dragWidth?.id === c.id && "after:bg-foreground/60 after:inset-y-0.5 after:opacity-100",
+        )}
+      />
+    )
+  }
   const alignClass = (a?: DataListColumn<T>["align"]) =>
     a === "end" ? "justify-end text-right" : a === "center" ? "justify-center text-center" : ""
 
@@ -967,38 +1045,17 @@ function DataList<T>({
               aria-sort={
                 c.sortable ? (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none") : undefined
               }
+              style={lastBox(c.id, i)}
               className="relative min-w-0 select-none"
             >
-              {/* The column's right edge: drag to set its width, double-click to give it back to the list. */}
-              <span
-                role="separator"
-                aria-orientation="vertical"
-                aria-label={`Resize ${typeof c.header === "string" ? c.header : "column"}`}
-                title="Drag to resize, double-click to reset"
-                data-slot="data-list-resize"
-                onPointerDown={(e) => startResize(e, c.id, (i === 0 ? 12 : 0) + (i === columns.length - 1 && !showEnd ? 12 : 0))}
-                onDoubleClick={() => resetWidth(c.id)}
-                onClick={(e) => e.stopPropagation()}
-                className={cn(
-                  "absolute inset-y-0 z-20 cursor-col-resize touch-none",
-                  // The last column's edge stays inside the row: sticking out past it made the list 2px
-                  // wider than its window, which drew the sideways scroll bar with nothing to scroll.
-                  // Between two columns the grip sits in the middle of the gap and shows where the column
-                  // ends. The line is always there, on every column including the last, light like the
-                  // lines between rows but plain to see, so the edge to drag is never hunted for (owner,
-                  // 12/08/2026). It grows and darkens under the pointer.
-                  i === columns.length - 1
-                    ? "-right-2 w-3"
-                    : "right-[calc(var(--col-gap)/-2-8px)] w-4",
-                  "after:bg-foreground/15 hover:after:bg-foreground/40 after:absolute after:inset-y-1 after:left-1/2 after:w-px after:transition-all hover:after:inset-y-0",
-                  dragWidth?.id === c.id && "after:bg-foreground/60 after:inset-y-0.5 after:opacity-100",
-                )}
-              />
+              {i > 0 && lineSide(i - 1) === "next" ? grip(i - 1, "next") : null}
+              {lineSide(i) === "own" ? grip(i, "own") : null}
               <div
                 data-head={c.id}
                 style={{ paddingRight: padOf(c.id) }}
                 className={cn(
                   "flex min-w-0 items-center whitespace-nowrap",
+                  reachClass(c, i),
                   c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
                   i === 0 && leadCount ? "gap-(--gap)" : alignClass(c.align),
                 )}
@@ -1129,12 +1186,14 @@ function DataList<T>({
               onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
               onKeyDown={c.interactive ? (e) => e.stopPropagation() : undefined}
               style={{
+                ...lastBox(c.id, i),
                 paddingRight: padOf(c.id),
                 // Only a column the list could not measure needs its cap on the cell; the others have it in their track.
                 maxWidth: dragged != null || widths[c.id] != null ? undefined : capOf(c as DataListColumn<never>),
               }}
               className={cn(
                 "min-w-0 whitespace-nowrap",
+                reachClass(c, i),
                 // Text columns cut what doesn't fit with "...". Other columns line their parts up in a row,
                 // clipped at the column, unless the column asks to spill over its neighbours.
                 text ? "truncate" : c.overflow === "visible" ? "relative z-10 flex items-center gap-1.5 overflow-visible" : "flex items-center gap-1.5 overflow-hidden",
