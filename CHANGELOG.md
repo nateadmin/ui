@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.35.0
+
+### Minor Changes
+
+- 8648c27: Toolbar: the icon squares are one group at the bar's right end with nothing between them (Expand All, Status, date range, Filters, Columns, Export); every named part, a page's own buttons included, sits before the group, and a plain button no longer stretches. `ToolbarFilterDialog` opens as a dropdown under its button instead of a modal.
+
 ## 0.34.2
 
 ### Patch Changes
