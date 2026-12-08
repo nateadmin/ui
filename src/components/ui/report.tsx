@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { useTextWidth } from "@/lib/text-width"
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu"
-import { CustomizeMenu } from "@/components/ui/customize-menu"
+import { ColumnsMenu } from "@/components/ui/customize-menu"
 import { ListPagination } from "@/components/ui/list-pagination"
 import {
   ReportGridCard,
@@ -567,8 +567,8 @@ type ReportProps<Row> = {
   search?: React.ComponentProps<typeof ToolbarSearch>
   /** Saved reports. Leave out to hide the menu. */
   library?: React.ComponentProps<typeof ToolbarReportLibrary>
-  /** The Columns menu. Leave out to hide it. */
-  columnsMenu?: Omit<React.ComponentProps<typeof CustomizeMenu<string>>, "label">
+  /** The Columns menu, the same one every list carries (ColumnsMenu). Leave out to hide it. */
+  columnsMenu?: React.ComponentProps<typeof ColumnsMenu<string>>
   /** The Filters dialog. Leave out to hide it. */
   filters?: React.ComponentProps<typeof ToolbarFilterDialog>
   /**
@@ -661,7 +661,7 @@ function Report<Row>({
         {period ? <ToolbarTreeFilter {...period} /> : null}
         {controls?.map(({ key, ...control }) => <ToolbarFilter key={key} {...control} />)}
         {columnsMenu ? (
-          <CustomizeMenu label="Columns" itemsLabel="Columns" searchPlaceholder="Search columns" {...columnsMenu} />
+          <ColumnsMenu {...columnsMenu} />
         ) : null}
         {filters ? (
           <ToolbarFilterDialog

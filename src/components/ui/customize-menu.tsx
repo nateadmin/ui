@@ -123,6 +123,7 @@ function CustomizeMenu<K extends string>({
             variant="outline"
             size="lg"
             data-slot="customize-menu-trigger"
+            title={label}
             disabled={disabled}
             className={cn("gap-2 font-normal", className)}
           />
@@ -403,5 +404,33 @@ function CustomizeSwitch({
   )
 }
 
-export { CustomizeMenu, CustomizeOption, CustomizeSwitch }
+/**
+ * The Columns menu, the one column manager of every list and every report (owner, 12/08/2026): an
+ * icon-only 36px button on the Toolbar, like ToolbarFoldAll; tick a column to show it, drag to
+ * reorder, Show all, Reset. A list spreads `useListColumns(...).menu` into it; Report draws it from
+ * its `columnsMenu` prop, which can also carry sections (two windows) and settings under the list.
+ * Draws nothing when there is no column to choose.
+ */
+function ColumnsMenu<K extends string = string>({
+  className,
+  itemsLabel = "Columns",
+  searchPlaceholder = "Search columns",
+  ...props
+}: Omit<React.ComponentProps<typeof CustomizeMenu<K>>, "label">) {
+  if (!props.items.length && !props.sections?.length) return null
+  return (
+    <CustomizeMenu<K>
+      label="Columns"
+      itemsLabel={itemsLabel}
+      searchPlaceholder={searchPlaceholder}
+      className={cn(
+        "size-9! min-w-0 grow-0! shrink-0 justify-center gap-0 p-0 [&_[data-toolbar-label]]:sr-only [&_[data-toolbar-chevron]]:hidden",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export { ColumnsMenu, CustomizeMenu, CustomizeOption, CustomizeSwitch }
 export type { CustomizeItem }

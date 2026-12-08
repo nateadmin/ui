@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { useTextWidth } from "@/lib/text-width"
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { CustomizeMenu } from "@/components/ui/customize-menu"
+import { ColumnsMenu } from "@/components/ui/customize-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 /*
@@ -202,7 +202,8 @@ const columnLabel = (c: DataListColumn<never>) => (c.label ?? (typeof c.header =
  * Which columns a list shows and in what order, chosen by the person (owner, 12/08/2026: a standard
  * of every list, first built on the Collections queue). Give it the list's full columns and the saved
  * choice (shown column ids in order, or null for the list's own); it returns the columns to hand to
- * DataList and the props of ListColumnsMenu, the Columns button that goes on the list's Toolbar.
+ * DataList and the props of ColumnsMenu (also exported as ListColumnsMenu), the Columns button that
+ * goes on the list's Toolbar, the same one a Report carries.
  *
  *   const cols = useListColumns(columns, prefs.columns, prefs.saveColumns)
  *   <Toolbar> ... <ListColumnsMenu {...cols.menu} /></Toolbar>
@@ -247,44 +248,8 @@ function useListColumns<T>(
   }, [columns, value, onValueChange, pinnedKey])
 }
 
-/**
- * The Columns button of a list's Toolbar: tick a column to show it, drag to reorder, Reset to go back.
- * Icon only, a 36px square like ToolbarFoldAll. Spread `useListColumns(...).menu` into it. Draws
- * nothing for a list with no column to choose.
- */
-function ListColumnsMenu({
-  items,
-  value,
-  defaultValue,
-  onValueChange,
-  disabled,
-  className,
-}: {
-  items: Array<{ key: string; label: string }>
-  value: string[]
-  defaultValue: string[]
-  onValueChange: (value: string[]) => void
-  disabled?: boolean
-  className?: string
-}) {
-  if (!items.length) return null
-  return (
-    <CustomizeMenu
-      className={cn(
-        "size-9! min-w-0 grow-0! shrink-0 justify-center gap-0 p-0 [&_[data-toolbar-label]]:sr-only [&_[data-toolbar-chevron]]:hidden",
-        className
-      )}
-      label="Columns"
-      itemsLabel="Columns"
-      searchPlaceholder="Search columns"
-      items={items}
-      value={value}
-      defaultValue={defaultValue}
-      onValueChange={onValueChange}
-      disabled={disabled}
-    />
-  )
-}
+/** The Columns menu under its list name: the same component as ColumnsMenu, which reports use too. */
+const ListColumnsMenu = ColumnsMenu
 
 const hideScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 

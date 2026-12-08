@@ -2,4 +2,4 @@
 "@nateadmin/ui": minor
 ---
 
-DataList: `useListColumns` and `ListColumnsMenu`. Every list can let the person choose which columns show and in what order, from a Columns button on its Toolbar; the first column always shows.
+One column manager everywhere: `ColumnsMenu`, an icon-only Columns button on the Toolbar. Lists use it through `useListColumns` (also exported as `ListColumnsMenu`), so every list can let the person choose which columns show and in what order; the first column always shows. `Report` draws the same button from its `columnsMenu` prop, so its Columns button is now icon only like a list's.
