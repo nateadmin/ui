@@ -349,6 +349,39 @@ const squeezes = (c: DataListColumn<never>) => c.width === "fit" || c.width === 
 
 /** Where a list's frozen space between columns is kept, beside its column widths. Not a column id. */
 const GAP_KEY = "gap--list"
+/** Empty room kept at the right of a column inside its own width, beside the widths. Not a column id. */
+const padKey = (id: string) => `pad--${id}`
+/** The space between two columns of a sheet. The edge to drag sits in the middle of it. */
+const SHEET_GAP = 24
+/** The narrowest a column can be dragged. */
+const MIN_DRAG = 24
+
+/**
+ * A sheet has no wide gaps (owner, 12/08/2026). When a list is first dragged its columns were sharing
+ * the free room as wide gaps; a wide gap is room no drag could take away, so an edge stopped with
+ * empty space still beside it. The extra room of each gap is handed to the column on its left, which
+ * can then be dragged over all of it. A column whose content is not at the left (numbers, a centred
+ * tick) keeps that room as empty space on its right, so nothing moves by a pixel; dragging the column
+ * narrower uses that space up first.
+ */
+function tightenGaps(
+  base: Record<string, number>,
+  columns: { id: string; align?: "start" | "center" | "end" }[],
+  trailing: boolean,
+): Record<string, number> {
+  const gap = base[GAP_KEY] ?? SHEET_GAP
+  const extra = Math.round((gap - SHEET_GAP) * 100) / 100
+  if (extra <= 0) return base
+  const next: Record<string, number> = { ...base, [GAP_KEY]: SHEET_GAP }
+  columns.forEach((c, k) => {
+    const width = next[c.id]
+    // The last column has no gap after it, unless the row's menu follows.
+    if (width == null || (k === columns.length - 1 && !trailing)) return
+    next[c.id] = Math.round((width + extra) * 100) / 100
+    if (c.align === "end" || c.align === "center") next[padKey(c.id)] = Math.round(((next[padKey(c.id)] ?? 0) + extra) * 100) / 100
+  })
+  return next
+}
 
 /* lead: extra width in front of the column (the select circle and expand
    arrow live inside the first column so they stay tight to it). */
@@ -544,6 +577,8 @@ function DataList<T>({
   const setWidths = columnWidths ?? ownWidths
   // While dragging, the list is drawn from the widths frozen when the drag began plus the moving edge.
   const sized = dragWidth ? { ...dragWidth.base, [dragWidth.id]: dragWidth.px } : setWidths
+  // Empty room a column keeps on its right, inside its width (see tightenGaps).
+  const padOf = (id: string) => (sized[id] != null ? sized[padKey(id)] || undefined : undefined)
   const commitWidths = (next: Record<string, number>) => {
     setOwnWidths(next)
     onColumnWidthsChange?.(next)
@@ -576,20 +611,30 @@ function DataList<T>({
       })
       base = frozen
     }
+    // Wide gaps become room inside the columns, so every edge can be dragged across all the room there is.
+    base = tightenGaps(base, columns, showEnd)
     // The track is the cell plus the row's padding on the first and last column.
     const startW = base[id] ?? head.getBoundingClientRect().width + edge
+    const startPad = base[padKey(id)] ?? 0
     let px = startW
+    let pad = startPad
     const move = (ev: PointerEvent) => {
-      // No narrower than 48px, or than it already is (a two-letter column starts out narrower).
-      px = Math.max(Math.min(48, startW), Math.round(startW + ev.clientX - startX))
-      setDragWidth({ id, px, base })
+      // No narrower than MIN_DRAG, or than it already is (a two-letter column starts out narrower).
+      px = Math.max(Math.min(MIN_DRAG, startW), Math.round(startW + ev.clientX - startX))
+      // Narrower uses up the column's empty room first; wider never adds to it.
+      pad = Math.max(0, Math.min(startPad, startPad - (startW - px)))
+      setDragWidth({ id, px, base: { ...base, [padKey(id)]: pad } })
     }
     const up = () => {
       handle.removeEventListener("pointermove", move)
       handle.removeEventListener("pointerup", up)
       handle.removeEventListener("pointercancel", up)
       setDragWidth(null)
-      if (px !== startW) commitWidths({ ...base, [id]: px })
+      if (px !== startW) {
+        const next = { ...base, [id]: px, [padKey(id)]: pad }
+        if (!pad) delete next[padKey(id)]
+        commitWidths(next)
+      }
     }
     handle.addEventListener("pointermove", move)
     handle.addEventListener("pointerup", up)
@@ -599,6 +644,7 @@ function DataList<T>({
     if (setWidths[id] == null) return
     const next = { ...setWidths }
     delete next[id]
+    delete next[padKey(id)]
     commitWidths(next)
   }
   const selectable = !!onSelectedChange
@@ -944,12 +990,13 @@ function DataList<T>({
                   i === columns.length - 1
                     ? "-right-2 w-3"
                     : "right-[calc(var(--col-gap)/-2-8px)] w-4",
-                  "after:bg-foreground/15 hover:after:bg-foreground/40 after:absolute after:inset-y-2 after:left-1/2 after:w-px after:transition-all hover:after:inset-y-0.5",
+                  "after:bg-foreground/15 hover:after:bg-foreground/40 after:absolute after:inset-y-1 after:left-1/2 after:w-px after:transition-all hover:after:inset-y-0",
                   dragWidth?.id === c.id && "after:bg-foreground/60 after:inset-y-0.5 after:opacity-100",
                 )}
               />
               <div
                 data-head={c.id}
+                style={{ paddingRight: padOf(c.id) }}
                 className={cn(
                   "flex min-w-0 items-center whitespace-nowrap",
                   c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
@@ -1082,6 +1129,7 @@ function DataList<T>({
               onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
               onKeyDown={c.interactive ? (e) => e.stopPropagation() : undefined}
               style={{
+                paddingRight: padOf(c.id),
                 // Only a column the list could not measure needs its cap on the cell; the others have it in their track.
                 maxWidth: dragged != null || widths[c.id] != null ? undefined : capOf(c as DataListColumn<never>),
               }}
