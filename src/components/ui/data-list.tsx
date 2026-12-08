@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { useTextWidth } from "@/lib/text-width"
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { CustomizeMenu } from "@/components/ui/customize-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 /*
@@ -94,6 +95,8 @@ type DataListColumn<T> = {
   primary?: boolean
   /** Card view on phones: left out. */
   hideOnMobile?: boolean
+  /** The column's name in the Columns menu when `header` is not plain text (see useListColumns). */
+  label?: string
 }
 
 type DataListProps<T> = {
@@ -189,6 +192,98 @@ type DataListProps<T> = {
    */
   scrollbars?: "horizontal" | "both"
   className?: string
+}
+
+/* ---------- Columns a person chooses ---------- */
+
+const columnLabel = (c: DataListColumn<never>) => (c.label ?? (typeof c.header === "string" ? c.header : "")).trim()
+
+/**
+ * Which columns a list shows and in what order, chosen by the person (owner, 12/08/2026: a standard
+ * of every list, first built on the Collections queue). Give it the list's full columns and the saved
+ * choice (shown column ids in order, or null for the list's own); it returns the columns to hand to
+ * DataList and the props of ListColumnsMenu, the Columns button that goes on the list's Toolbar.
+ *
+ *   const cols = useListColumns(columns, prefs.columns, prefs.saveColumns)
+ *   <Toolbar> ... <ListColumnsMenu {...cols.menu} /></Toolbar>
+ *   <DataList columns={cols.columns} ... />
+ *
+ * The first column always shows, first: it names the row and carries the indent of sub-rows. A column
+ * with no text title and no `label`, or one named "Actions" (a buttons column), cannot be chosen either and keeps its place.
+ * `pinned` adds more columns that always show. Saved ids the list no longer has are dropped.
+ */
+function useListColumns<T>(
+  columns: DataListColumn<T>[],
+  value: string[] | null | undefined,
+  onValueChange: (value: string[] | null) => void,
+  { pinned }: { pinned?: string[] } = {},
+) {
+  const pinnedKey = (pinned ?? []).join("|")
+  return React.useMemo(() => {
+    const fixed = new Set(pinnedKey ? pinnedKey.split("|") : [])
+    // A buttons column titled "Actions" is part of the list, not a choice.
+    const choosable = columns.filter((c, i) => {
+      const label = columnLabel(c as DataListColumn<never>)
+      return i > 0 && !fixed.has(c.id) && label !== "" && !(c.id === "actions" || label === "Actions")
+    })
+    const defaultValue = choosable.map((c) => c.id)
+    const chosen = value ? value.filter((id, i) => defaultValue.includes(id) && value.indexOf(id) === i) : defaultValue
+    // Columns that cannot be chosen stay where the list put them; the chosen ones fill the other places in order.
+    const queue = chosen.map((id) => choosable.find((c) => c.id === id)!)
+    const shown: DataListColumn<T>[] = []
+    for (const c of columns) {
+      if (!choosable.includes(c)) shown.push(c)
+      else if (queue.length) shown.push(queue.shift()!)
+    }
+    return {
+      columns: shown,
+      menu: {
+        items: choosable.map((c) => ({ key: c.id, label: columnLabel(c as DataListColumn<never>) })),
+        value: chosen,
+        defaultValue,
+        onValueChange: (next: string[]) => onValueChange(next.join("|") === defaultValue.join("|") ? null : next),
+      },
+    }
+  }, [columns, value, onValueChange, pinnedKey])
+}
+
+/**
+ * The Columns button of a list's Toolbar: tick a column to show it, drag to reorder, Reset to go back.
+ * Icon only, a 36px square like ToolbarFoldAll. Spread `useListColumns(...).menu` into it. Draws
+ * nothing for a list with no column to choose.
+ */
+function ListColumnsMenu({
+  items,
+  value,
+  defaultValue,
+  onValueChange,
+  disabled,
+  className,
+}: {
+  items: Array<{ key: string; label: string }>
+  value: string[]
+  defaultValue: string[]
+  onValueChange: (value: string[]) => void
+  disabled?: boolean
+  className?: string
+}) {
+  if (!items.length) return null
+  return (
+    <CustomizeMenu
+      className={cn(
+        "size-9! min-w-0 grow-0! shrink-0 justify-center gap-0 p-0 [&_[data-toolbar-label]]:sr-only [&_[data-toolbar-chevron]]:hidden",
+        className
+      )}
+      label="Columns"
+      itemsLabel="Columns"
+      searchPlaceholder="Search columns"
+      items={items}
+      value={value}
+      defaultValue={defaultValue}
+      onValueChange={onValueChange}
+      disabled={disabled}
+    />
+  )
 }
 
 const hideScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -1509,6 +1604,7 @@ export {
   DataList,
   ListBadge,
   ListCheckbox,
+  ListColumnsMenu,
   ListDate,
   ListMono,
   ListMuted,
@@ -1520,5 +1616,6 @@ export {
   SortIcon,
   formatListDate,
   sortRows,
+  useListColumns,
 }
 export type { DataListColumn, DataListProps, ListSort }
