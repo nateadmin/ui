@@ -479,11 +479,30 @@ function DataList<T>({
     const handle = e.currentTarget
     handle.setPointerCapture(e.pointerId)
     const startX = e.clientX
+    /* The first drag on a list turns it into a sheet (owner, 12/08/2026): every column is fixed at the
+       width it is drawn at right now, the free room the gaps were sharing included, so nothing jumps
+       and from here on a drag moves only that column's own edge. */
+    let base = setWidths
+    if (!columns.some((c) => base[c.id] != null)) {
+      const heads = Array.from(head.parentElement?.children ?? []) as HTMLElement[]
+      const gap = parseFloat(getComputedStyle(head.parentElement?.parentElement ?? head).columnGap) || 24
+      const frozen: Record<string, number> = {}
+      columns.forEach((c, k) => {
+        const el = heads[k]
+        if (!el) return
+        const box = el.getBoundingClientRect()
+        const next = heads[k + 1]?.getBoundingClientRect()
+        const pad = (k === 0 ? 12 : 0) + (k === columns.length - 1 && !next ? 12 : 0)
+        frozen[c.id] = Math.max(16, Math.round((next ? next.left - box.left - gap : box.width) + pad))
+      })
+      base = frozen
+    }
     // The track is the cell plus the row's padding on the first and last column.
-    const startW = setWidths[id] ?? head.getBoundingClientRect().width + edge
+    const startW = base[id] ?? head.getBoundingClientRect().width + edge
     let px = startW
     const move = (ev: PointerEvent) => {
-      px = Math.max(48, Math.round(startW + ev.clientX - startX))
+      // No narrower than 48px, or than it already is (a two-letter column starts out narrower).
+      px = Math.max(Math.min(48, startW), Math.round(startW + ev.clientX - startX))
       setDragWidth({ id, px })
     }
     const up = () => {
@@ -491,7 +510,7 @@ function DataList<T>({
       handle.removeEventListener("pointerup", up)
       handle.removeEventListener("pointercancel", up)
       setDragWidth(null)
-      if (px !== startW) commitWidths({ ...setWidths, [id]: px })
+      if (px !== startW) commitWidths({ ...base, [id]: px })
     }
     handle.addEventListener("pointermove", move)
     handle.addEventListener("pointerup", up)
@@ -641,13 +660,20 @@ function DataList<T>({
   // so those tracks carry the padding on top of their text (a name on the first column was cut by
   // exactly that much, 11/27/2026). The end slot sizes itself to its content, padding included.
   const last = columns.length - 1
-  const template = [
+  /* Once the person has dragged a column the list is a sheet: columns sit side by side at their own
+     widths with the plain gap between them, so widening one moves only what is to its right and never
+     the spacing of the others. The room left over goes after the last track, which keeps the rows
+     running to the window's edge. Until then the gaps share the free room. */
+  const sheet = columns.some((c) => sized[c.id] != null)
+  const tracks = [
     ...columns.map((c, i) => {
       const extra = [i === 0 && leadCount ? "var(--lead)" : "", i === 0 ? "0.75rem" : "", i === last && !showEnd ? "0.75rem" : ""].filter(Boolean)
       return fixedTrack(c as DataListColumn<never>, extra.length ? extra.join(" + ") : "0px")
     }),
     ...(showEnd ? ["max-content"] : []),
-  ].join(" ")
+  ]
+  if (sheet) tracks[tracks.length - 1] = `minmax(${tracks[tracks.length - 1]}, 1fr)`
+  const template = tracks.join(" ")
 
   /* The list scrolls sideways once its columns outgrow the window (owner, 12/01/2026: nothing is ever
      cut; scrolling right is fine). No scrollbar is drawn on either axis: one that appears would take
@@ -681,15 +707,49 @@ function DataList<T>({
      the text overflows to, stopping 6px short of the next column so two texts never touch. Where a
      left-aligned column sits before a right-aligned one, both run into the same gap, so each gets half
      of it. Not past the row's own edge. */
-  const spill = (a: DataListColumn<T>["align"] | undefined, i: number) => {
-    if (a === "center") return false
-    if (a === "end") {
-      if (i === 0) return false
-      const shared = (columns[i - 1]?.align ?? "start") === "start"
-      return shared ? "ml-[calc(3px-var(--gap)/2)]" : "ml-[calc(6px-var(--gap))]"
+  /* It goes further than the gap when the next column has room of its own on that side (a short date
+     in a wide column): the text is cut only 6px short of the neighbour's own text in the same row,
+     not at the neighbour's edge (owner, 12/08/2026). `need` gives the width a column's content takes
+     in that row, or null when the list can't know it; then the reach stops at the gap as before. */
+  const GAP = 24
+  const edgeOf = (i: number) => (i === 0 ? 12 + leadCount * (16 + GAP) : 0) + (i === last && !showEnd ? 12 : 0)
+  const trackPx = (i: number): number | null => {
+    const c = columns[i]
+    if (!c) return null
+    const set = sized[c.id]
+    if (set != null) return set
+    const w = widths[c.id]
+    if (w == null) return null
+    const cap = /^([\d.]+)(rem|px)$/.exec(capOf(c as DataListColumn<never>))
+    if (!cap) return null
+    return Math.min(w + (extra[c.id] ?? 0), Number(cap[1]) * (cap[2] === "rem" ? 16 : 1)) + edgeOf(i)
+  }
+  const spill = (i: number, need: (i: number) => number | null): React.CSSProperties | undefined => {
+    const a = columns[i]?.align
+    if (a === "center") return undefined
+    const left = a === "end"
+    const j = left ? i - 1 : i + 1
+    if (j < 0 || j > last) return undefined
+    const mine = need(i)
+    const room = trackPx(i)
+    // It fits: the cell keeps to its own column.
+    if (mine != null && room != null && mine <= room) return undefined
+    const other = columns[j]?.align ?? "start"
+    const facing = left ? other === "start" : other === "end"
+    let px = GAP - 6
+    if (facing) {
+      const theirs = need(j)
+      const theirRoom = trackPx(j)
+      const free = theirs != null && theirRoom != null ? theirRoom - theirs : -1
+      // A neighbour that is itself too narrow runs into the same gap: half each.
+      px = free >= 0 ? GAP + free - 6 : GAP / 2 - 3
     }
-    if (i >= columns.length - 1) return false
-    return columns[i + 1]?.align === "end" ? "mr-[calc(3px-var(--gap)/2)]" : "mr-[calc(6px-var(--gap))]"
+    return left ? { marginLeft: -px } : { marginRight: -px }
+  }
+  const headNeed = (i: number) => {
+    const c = columns[i]
+    if (!c || typeof c.header !== "string") return null
+    return textWidth(c.header, 600, 11, 0.5) + (c.sortable ? 20 : 0) + edgeOf(i)
   }
   const alignClass = (a?: DataListColumn<T>["align"]) =>
     a === "end" ? "justify-end text-right" : a === "center" ? "justify-center text-center" : ""
@@ -743,11 +803,11 @@ function DataList<T>({
                 )}
               />
               <div
+                style={spill(i, headNeed)}
                 className={cn(
                   "flex min-w-0 items-center whitespace-nowrap",
                   c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
                   i === 0 && leadCount ? "gap-(--gap)" : alignClass(c.align),
-                  spill(c.align, i),
                 )}
               >
               {i === 0 && renderExpanded ? <span aria-hidden="true" className="w-4 shrink-0" /> : null}
@@ -847,6 +907,11 @@ function DataList<T>({
         )}
       >
         {columns.map((c, i) => {
+          const rowNeed = (k: number) => {
+            const col = columns[k]
+            if (!col?.text || (sub && k === 0)) return null
+            return textWidth(col.text(row), col.primary && !sub ? 500 : 400, 13) + (extra[col.id] ?? 0) + edgeOf(k)
+          }
           const text = squeezes(c as DataListColumn<never>)
           const lead = i === 0 && leadCount > 0
           // Longer than the column's settled width (the two-thirds rule or its cap): cut with "...", the
@@ -865,7 +930,11 @@ function DataList<T>({
               data-sub-cell={sub && i === 0 ? "" : undefined}
               onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
               onKeyDown={c.interactive ? (e) => e.stopPropagation() : undefined}
-              style={{ maxWidth: dragged != null ? undefined : capOf(c as DataListColumn<never>) }}
+              style={{
+                // Only a column the list could not measure needs its cap on the cell; the others have it in their track.
+                maxWidth: dragged != null || widths[c.id] != null ? undefined : capOf(c as DataListColumn<never>),
+                ...(c.overflow !== "visible" ? spill(i, rowNeed) : undefined),
+              }}
               className={cn(
                 "min-w-0 whitespace-nowrap",
                 // Text columns cut what doesn't fit with "...". Other columns line their parts up in a row,
@@ -873,7 +942,6 @@ function DataList<T>({
                 text ? "truncate" : c.overflow === "visible" ? "relative z-10 flex items-center gap-1.5 overflow-visible" : "flex items-center gap-1.5 overflow-hidden",
                 text && c.align === "end" && "text-right",
                 !text && alignClass(c.align),
-                c.overflow !== "visible" && spill(c.align, i),
                 lead && "flex-1",
                 muted && !c.interactive && "opacity-50",
                 // Under the tick: the text starts just past it.
@@ -950,7 +1018,8 @@ function DataList<T>({
     <div
       role="table"
       aria-label={ariaLabel}
-      className={cn("grid w-max min-w-full justify-between gap-x-(--gap)", cards && "gap-y-2")}
+      className={cn("grid w-max min-w-full gap-x-(--gap)", sheet ? "justify-start" : "justify-between", cards && "gap-y-2")}
+      data-sheet={sheet ? "" : undefined}
       style={
         {
           gridTemplateColumns: template,
