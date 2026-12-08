@@ -100,7 +100,7 @@ Toolbar parts:
 | `ToolbarSavedViews` | Named views of a list (filters, search, sort) for interactive browsing. Pick a view, see a dot when filters changed, "Update" the active view, "Save current view as..." with a name, delete views. The app stores views on the user's profile. Not the same as saving a report on a reports page. |
 | `ToolbarExport` | Export button that opens a dropdown to pick the format (CSV or PDF by default; pass `formats` to change). |
 | `ExportMenu` | The same export menu as a component of its own, for a dialog or a panel outside a bar: CSV, Excel, PDF or Email, the one way anything is exported or printed. |
-| `ToolbarFoldAll` | Expand all / Collapse all for a list with sub-rows: the one place sub-rows fold. |
+| `ToolbarFoldAll` | Expand all / Collapse all for a list with sub-rows: the one place sub-rows fold. Always an icon-only 36px square; the words are the hover tip and the screen reader name. |
 | `ToolbarCount` | Result count text ("6,113 rows"). |
 | `ToolbarActions` | Buttons pinned to the right edge. |
 | `ToolbarActiveFilters` | Applied filters as removable chips under the bar, with Clear all. Hidden when nothing is applied. |

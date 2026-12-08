@@ -536,18 +536,21 @@ function ToolbarFoldAll({
   onOpenChange: (open: boolean) => void
   className?: string
 }) {
+  const label = open ? "Collapse All" : "Expand All"
   return (
-    // Filled with the accent while everything is open, so the state stands out on the bar.
+    // Icon only on every bar, a 36px square (owner, 12/08/2026): the words are for screen readers and the
+    // hover tip. Filled with the accent while everything is open, so the state stands out on the bar.
     <Button
       variant={open ? "default" : "outline"}
       size="lg"
       data-slot="toolbar-fold-all"
       aria-pressed={open}
+      title={label}
       onClick={() => onOpenChange(!open)}
-      className={cn("shrink-0 gap-2 font-normal", className)}
+      className={cn("size-9! min-w-0 shrink-0 justify-center gap-0 p-0!", className)}
     >
       {open ? <ChevronsDownUpIcon aria-hidden="true" /> : <ChevronsUpDownIcon aria-hidden="true" />}
-      <ToolbarLabel>{open ? "Collapse All" : "Expand All"}</ToolbarLabel>
+      <span className="sr-only">{label}</span>
     </Button>
   )
 }
