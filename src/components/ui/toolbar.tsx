@@ -4,6 +4,7 @@ import * as React from "react"
 import {
   BookmarkIcon,
   ChevronDownIcon,
+  CircleDotIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
   FolderOpenIcon,
@@ -185,6 +186,12 @@ function Toolbar({
         // as open tabs come second, after the search (the Collections queue). Every other part keeps its place.
         "[&>[data-slot=toolbar-report-library]]:-order-3 [&>[data-slot=toolbar-views]]:-order-3 [&>[data-slot=toolbar-saved-views]]:-order-3 [&>[data-slot=toolbar-tabs][data-dropdown]]:-order-3",
         "[&>[data-slot=toolbar-search]]:-order-2 [&>[data-slot=toolbar-tabs]:not([data-dropdown])]:-order-1",
+        // Where the closing parts sit, on every bar (owner, 12/08/2026): Status, the date range, Filters,
+        // Columns, then the page's own buttons, and Export all the way to the right. Each of the five is a
+        // 36px icon square, so people learn the icons and the bar keeps its room for the search and tabs.
+        "[&>[data-slot=toolbar-filter][data-status]]:order-1 [&>[data-slot=date-range-trigger]]:order-2 [&>[data-slot=toolbar-filter-dialog]]:order-3 [&>[data-slot=customize-menu-trigger]]:order-4",
+        // A page's own button set straight on the bar (Add user) sits with the actions, after the squares.
+        "[&>[data-slot=button]]:order-5 [&>[data-slot=toolbar-actions]]:order-5 [&>[data-slot=toolbar-export]]:order-6 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
         // One height for every field on a bar, 36px (owner, 12/08/2026: an app's own ISO and Underwriter
         // pickers sat at 32px beside 36px filters). It reaches a picker however the page wrapped it.
         "[&_[data-slot=combobox-chips]]:min-h-9 [&_[data-slot=input]]:h-9 [&_[data-slot=select-trigger]]:h-9! [&_[data-slot=combobox-trigger]]:h-9",
@@ -644,11 +651,13 @@ function ToolbarDateRange({
       presets={presets.length > 0 ? presets : undefined}
       timeZone={timeZone}
       placeholder="Custom range"
+      // Icon only on every bar (owner, 12/08/2026): the calendar, a 36px square.
+      iconOnly
       dataRange={dataRange}
       fields={fields}
       field={field}
       onFieldChange={onFieldChange}
-      className={cn("in-data-wrapped:grow", className)}
+      className={className}
     />
   )
 }
@@ -867,6 +876,22 @@ const MENU_OPTION_LIMIT = 10
 
 function ToolbarFilter(props: ToolbarFilterProps) {
   const { label, options, icon, className } = props
+  // The Status filter is icon only on every bar, a 36px square (owner, 12/08/2026). What is picked is in
+  // the hover tip and for screen readers, and a dot on the corner says a status is picked.
+  const status = /^status(es)?$/i.test((label ?? "").trim())
+  const statusPicked = props.multiple ? options.filter((o) => props.values.includes(o.value)) : options.filter((o, i) => i > 0 && o.value === props.value)
+  const statusTip = `${label}: ${
+    props.multiple
+      ? statusPicked.length === 0 ? props.placeholder : statusPicked.length === 1 ? statusPicked[0]?.label : `${statusPicked.length} selected`
+      : (options.find((o) => o.value === props.value) ?? options[0])?.label ?? ""
+  }`
+  const statusFace = (
+    <>
+      <CircleDotIcon aria-hidden="true" />
+      <span className="sr-only">{statusTip}</span>
+      {statusPicked.length > 0 ? <span aria-hidden="true" className="bg-primary ring-card absolute -top-1 -right-1 size-2.5 rounded-full ring-2" /> : null}
+    </>
+  )
 
   let items: Array<{ key: string; node: React.ReactNode }>
   let active: string
@@ -912,8 +937,9 @@ function ToolbarFilter(props: ToolbarFilterProps) {
         placeholder={props.placeholder}
         searchPlaceholder={label ? `Search ${label.toLowerCase()}` : "Search"}
         aria-label={label}
-        className={cn(triggerClass, className)}
-        trigger={
+        // The long list's own trigger: the same square, in Status's place, without its arrow.
+        className={cn(status ? "relative order-1 size-9! min-w-0 shrink-0 grow-0! basis-9! justify-center gap-0 overflow-visible p-0! [&>[data-toolbar-chevron]]:hidden" : triggerClass, className)}
+        trigger={status ? statusFace : (
           <>
             {icon ?? (
               <StandInIcon>
@@ -922,7 +948,7 @@ function ToolbarFilter(props: ToolbarFilterProps) {
             )}
             <StableLabel items={items} active={active} />
           </>
-        }
+        )}
       />
     )
   }
@@ -931,16 +957,27 @@ function ToolbarFilter(props: ToolbarFilterProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="outline" size="lg" data-slot="toolbar-filter" className={cn(triggerClass, className)} />
+          <Button
+            variant="outline"
+            size="lg"
+            data-slot="toolbar-filter"
+            data-status={status ? "" : undefined}
+            title={status ? statusTip : undefined}
+            className={cn(status ? "relative size-9! min-w-0 shrink-0 grow-0! basis-9! justify-center gap-0 overflow-visible p-0!" : triggerClass, className)}
+          />
         }
       >
-        {icon ?? (
-          <StandInIcon>
-            <ListFilterIcon />
-          </StandInIcon>
+        {status ? statusFace : (
+          <>
+            {icon ?? (
+              <StandInIcon>
+                <ListFilterIcon />
+              </StandInIcon>
+            )}
+            <StableLabel items={items} active={active} />
+            <Chevron />
+          </>
         )}
-        <StableLabel items={items} active={active} />
-        <Chevron />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         {props.multiple ? (
@@ -2330,13 +2367,14 @@ function ToolbarExport({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button size="lg" disabled={disabled} data-slot="toolbar-export" className={cn("shrink-0 gap-2", className)} />}
+          // Icon only on every bar, a 36px square (owner, 12/08/2026): so many lists carry it, and the
+          // word took room the search and tabs need. The word is the hover tip and for screen readers.
+          render={<Button size="lg" disabled={disabled} data-slot="toolbar-export" title={label} className={cn("relative size-9! min-w-0 shrink-0 grow-0! basis-9! justify-center gap-0 overflow-visible p-0!", className)} />}
         >
           <DownloadIcon aria-hidden="true" />
-          <ToolbarLabel>{label}</ToolbarLabel>
-          <ChevronDownIcon aria-hidden="true" data-toolbar-chevron="" className="ml-auto opacity-70" />
+          <span className="sr-only">{label}</span>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-auto">
+        <DropdownMenuContent align="end" className="w-auto">
           {formats.map((f) => (
             <DropdownMenuItem key={f.value} onClick={() => onExport(f.value)} className="items-start py-1.5">
               {f.value === "pdf" ? <FileTextIcon className="mt-0.5" /> : <FileSpreadsheetIcon className="mt-0.5" />}
