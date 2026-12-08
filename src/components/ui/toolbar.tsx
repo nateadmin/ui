@@ -178,6 +178,9 @@ function Toolbar({
         // Wrapped: no row ends in empty space. Fields grow a thousand times more than buttons, so beside a
         // field a button keeps its size; on a row of buttons alone (Export by itself) they fill the row.
         "[&[data-wrapped]:not([data-icons])>[data-slot=toolbar-actions]]:grow [&[data-wrapped]:not([data-icons])>[data-slot=toolbar-actions]>*]:grow [&[data-wrapped]:not([data-icons])>[data-slot=toolbar-export]]:grow [&[data-wrapped]:not([data-icons])>button:not([data-slot])]:grow",
+        // One height for every field on a bar, 36px (owner, 12/08/2026: an app's own ISO and Underwriter
+        // pickers sat at 32px beside 36px filters). It reaches a picker however the page wrapped it.
+        "[&_[data-slot=combobox-chips]]:min-h-9 [&_[data-slot=input]]:h-9 [&_[data-slot=select-trigger]]:h-9! [&_[data-slot=combobox-trigger]]:h-9",
         // Icons only: hide text and dropdown arrows, show the stand-in icons.
         "[&[data-icons]_[data-toolbar-label]]:sr-only [&[data-icons]_[data-toolbar-chevron]]:hidden [&[data-icons]_[data-toolbar-icon]]:block",
         // Icons only: every button with a label starts as a 36px square.
@@ -2482,7 +2485,7 @@ function ToolbarField({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="toolbar-field"
-      className={cn("min-w-0 basis-40 [&_button]:h-9 [&_button]:w-full", className)}
+      className={cn("min-w-0 basis-40 [&>*]:w-full [&>button]:h-9", className)}
       {...props}
     />
   )

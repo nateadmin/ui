@@ -111,6 +111,14 @@ type DataListProps<T> = {
   allCount?: number
   onSelectAll?: () => void | Promise<void>
 
+  /**
+   * Widths the person set by dragging a column's edge, in px by column id, like a spreadsheet (owner,
+   * 12/08/2026). A column in here is exactly that wide: text past it is cut with "...", whatever the
+   * list's own rules say. Save the value per person and per list and pass it back; without it the list
+   * still resizes, but forgets on reload. Double-click an edge to give the column back to the list.
+   */
+  columnWidths?: Record<string, number>
+  onColumnWidthsChange?: (widths: Record<string, number>) => void
   sort?: ListSort
   /** Click cycles a column: ascending, descending, then back to no sort. */
   onSortChange?: (sort: ListSort) => void
@@ -447,7 +455,51 @@ function DataList<T>({
   scrollKey,
   scrollbars = "horizontal",
   className,
+  columnWidths,
+  onColumnWidthsChange,
 }: DataListProps<T>) {
+  /* Column widths the person dragged. The page's saved value wins; without one the list keeps its own
+     for the visit. While an edge is being dragged the width follows the pointer and is saved on release. */
+  const [ownWidths, setOwnWidths] = React.useState<Record<string, number>>({})
+  const [dragWidth, setDragWidth] = React.useState<{ id: string; px: number } | null>(null)
+  const setWidths = columnWidths ?? ownWidths
+  const sized = dragWidth ? { ...setWidths, [dragWidth.id]: dragWidth.px } : setWidths
+  const commitWidths = (next: Record<string, number>) => {
+    setOwnWidths(next)
+    onColumnWidthsChange?.(next)
+  }
+  const startResize = (e: React.PointerEvent<HTMLElement>, id: string, edge: number) => {
+    const head = e.currentTarget.parentElement
+    if (!head) return
+    e.preventDefault()
+    e.stopPropagation()
+    const handle = e.currentTarget
+    handle.setPointerCapture(e.pointerId)
+    const startX = e.clientX
+    // The track is the cell plus the row's padding on the first and last column.
+    const startW = setWidths[id] ?? head.getBoundingClientRect().width + edge
+    let px = startW
+    const move = (ev: PointerEvent) => {
+      px = Math.max(48, Math.round(startW + ev.clientX - startX))
+      setDragWidth({ id, px })
+    }
+    const up = () => {
+      handle.removeEventListener("pointermove", move)
+      handle.removeEventListener("pointerup", up)
+      handle.removeEventListener("pointercancel", up)
+      setDragWidth(null)
+      if (px !== startW) commitWidths({ ...setWidths, [id]: px })
+    }
+    handle.addEventListener("pointermove", move)
+    handle.addEventListener("pointerup", up)
+    handle.addEventListener("pointercancel", up)
+  }
+  const resetWidth = (id: string) => {
+    if (setWidths[id] == null) return
+    const next = { ...setWidths }
+    delete next[id]
+    commitWidths(next)
+  }
   const selectable = !!onSelectedChange
   const picked = selected ?? []
   const anchor = React.useRef<string | null>(null)
@@ -575,6 +627,8 @@ function DataList<T>({
   }, [shapeKey])
   const capOf = (c: DataListColumn<never>) => c.maxWidth ?? (c.width === "grow" ? "24rem" : c.width === "fit" ? "14rem" : "20rem")
   const fixedTrack = (c: DataListColumn<never>, lead: string) => {
+    // A width the person dragged is the whole track, as is.
+    if (sized[c.id] != null) return `${sized[c.id]}px`
     const w = widths[c.id]
     if (w == null) return track(c, lead)
     // Exactly its settled width, capped; never squeezed below it.
@@ -607,7 +661,7 @@ function DataList<T>({
       const id = cell.dataset.col ?? ""
       if (spill.get(id)) return
       // A value the two-thirds rule cuts on purpose must not widen the column back.
-      if (cell.hasAttribute("data-cut")) return
+      if (cell.hasAttribute("data-cut") || cell.hasAttribute("data-sized")) return
       const over = cell.scrollWidth - cell.clientWidth
       if (over > 0 && over > (next[id] ?? 0)) {
         next[id] = over
@@ -649,12 +703,31 @@ function DataList<T>({
               aria-sort={
                 c.sortable ? (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none") : undefined
               }
-              className={cn(
-                "flex min-w-0 items-center whitespace-nowrap select-none",
-                c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
-                i === 0 && leadCount ? "gap-(--gap)" : alignClass(c.align),
-              )}
+              className="relative min-w-0 select-none"
             >
+              {/* The column's right edge: drag to set its width, double-click to give it back to the list. */}
+              <span
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={`Resize ${typeof c.header === "string" ? c.header : "column"}`}
+                title="Drag to resize, double-click to reset"
+                data-slot="data-list-resize"
+                onPointerDown={(e) => startResize(e, c.id, (i === 0 ? 12 : 0) + (i === columns.length - 1 && !showEnd ? 12 : 0))}
+                onDoubleClick={() => resetWidth(c.id)}
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  "absolute inset-y-0 -right-3.5 z-20 w-4 cursor-col-resize touch-none",
+                  "after:bg-border after:absolute after:inset-y-0.5 after:left-1/2 after:w-px after:opacity-0 after:transition-opacity hover:after:opacity-100",
+                  dragWidth?.id === c.id && "after:bg-foreground/60 after:opacity-100",
+                )}
+              />
+              <div
+                className={cn(
+                  "flex min-w-0 items-center whitespace-nowrap",
+                  c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
+                  i === 0 && leadCount ? "gap-(--gap)" : alignClass(c.align),
+                )}
+              >
               {i === 0 && renderExpanded ? <span aria-hidden="true" className="w-4 shrink-0" /> : null}
               {i === 0 && selectable ? (
                 <ListCheckbox
@@ -681,6 +754,7 @@ function DataList<T>({
               ) : (
                 <span className={caps ? "text-foreground/80" : "text-muted-foreground"}>{c.header}</span>
               )}
+              </div>
             </div>
           )
         })}
@@ -755,19 +829,21 @@ function DataList<T>({
           const lead = i === 0 && leadCount > 0
           // Longer than the column's settled width (the two-thirds rule or its cap): cut with "...", the
           // whole value on hover.
-          const settled = widths[c.id]
-          const whole = text && c.text && settled != null ? c.text(row) : ""
+          const dragged = sized[c.id]
+          const settled = dragged ?? widths[c.id]
+          const whole = (text || dragged != null) && c.text && settled != null ? c.text(row) : ""
           const cut = !!whole && textWidth(whole, c.primary && !sub ? 500 : 400, 13) + (sub && i === 0 ? 20 : 0) > settled!
           const content = (
             <div
               role={lead ? undefined : "cell"}
               data-col={c.id}
               data-cut={cut ? "" : undefined}
+              data-sized={dragged != null ? "" : undefined}
               title={cut ? whole : undefined}
               data-sub-cell={sub && i === 0 ? "" : undefined}
               onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
               onKeyDown={c.interactive ? (e) => e.stopPropagation() : undefined}
-              style={{ maxWidth: capOf(c as DataListColumn<never>) }}
+              style={{ maxWidth: dragged != null ? undefined : capOf(c as DataListColumn<never>) }}
               className={cn(
                 "min-w-0 whitespace-nowrap",
                 // Text columns cut what doesn't fit with "...". Other columns line their parts up in a row,
