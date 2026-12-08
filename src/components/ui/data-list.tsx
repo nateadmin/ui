@@ -152,6 +152,8 @@ type DataListProps<T> = {
   onRowClick?: (row: T) => void
   /** What sits at the right edge of each row. */
   rowEnd?: "none" | "menu" | "chevron"
+  /** The title of the row menu's column. "Actions" unless set. */
+  actionsLabel?: string
   /** Items of the three-dot menu (DropdownMenuItem elements). */
   rowMenu?: (row: T) => React.ReactNode
   /** Detail shown under a row when it is expanded. Adds a chevron at the start of each row. */
@@ -216,9 +218,21 @@ type DataListProps<T> = {
 const columnLabel = (c: DataListColumn<never>) => (c.label ?? (typeof c.header === "string" ? c.header : "")).trim()
 
 /**
+ * The two parts a list can carry beside its own columns: the select circle and the Actions menu
+ * (owner, 12/08/2026: they are placed and hidden like any column). Their ids are saved with the
+ * person's column choice; "no-" in front means the person hid that part.
+ */
+const SELECT_COLUMN = "select--list"
+const ACTIONS_COLUMN = "actions--list"
+const hideKey = (id: string) => `no-${id}`
+type ListParts = { select: boolean; actions: boolean }
+/** Where the person put the two parts, kept by the columns array useListColumns hands to DataList. */
+const placements = new WeakMap<object, { order: string[]; name: string | undefined; report: (has: ListParts) => void }>()
+
+/**
  * Which columns a list shows and in what order, chosen by the person (owner, 12/08/2026: a standard
  * of every list, first built on the Collections queue). Give it the list's full columns and the saved
- * choice (shown column ids in order, or null for the list's own); it returns the columns to hand to
+ * choice (shown ids in order, or null for the list's own); it returns the columns to hand to
  * DataList and the props of ColumnsMenu (also exported as ListColumnsMenu), the Columns button that
  * goes on the list's Toolbar, the same one a Report carries.
  *
@@ -226,43 +240,85 @@ const columnLabel = (c: DataListColumn<never>) => (c.label ?? (typeof c.header =
  *   <Toolbar> ... <ListColumnsMenu {...cols.menu} /></Toolbar>
  *   <DataList columns={cols.columns} ... />
  *
- * The first column always shows, first: it names the row and carries the indent of sub-rows. A column
- * with no text title and no `label`, or one named "Actions" (a buttons column), cannot be chosen either and keeps its place.
- * `pinned` adds more columns that always show. Saved ids the list no longer has are dropped.
+ * Every titled column can be moved and hidden, the first one included (owner, 12/08/2026). So can the
+ * select circle ("Select") and the row menu ("Actions") when the list has them: DataList draws them
+ * where the person put them, as long as it is handed `cols.columns` itself. A column with no text
+ * title and no `label` cannot be chosen and keeps its place; `pinned` adds more that always show,
+ * and `optional` names columns that are off until the person ticks them.
+ * Saved ids the list no longer has are dropped. A choice saved before the two parts could be placed
+ * keeps Select first, the first column next and Actions last.
  */
 function useListColumns<T>(
   columns: DataListColumn<T>[],
   value: string[] | null | undefined,
   onValueChange: (value: string[] | null) => void,
-  { pinned }: { pinned?: string[] } = {},
+  { pinned, optional }: { pinned?: string[]; optional?: string[] } = {},
 ) {
   const pinnedKey = (pinned ?? []).join("|")
+  const optionalKey = (optional ?? []).join("|")
+  // Which of the two parts the list really has, told by DataList once it draws. Only ever turned on,
+  // so two lists sharing one choice cannot argue.
+  const [has, setHas] = React.useState<ListParts>({ select: false, actions: false })
+  const report = React.useCallback((next: ListParts) => {
+    setHas((was) => {
+      const select = was.select || next.select
+      const actions = was.actions || next.actions
+      return select === was.select && actions === was.actions ? was : { select, actions }
+    })
+  }, [])
   return React.useMemo(() => {
     const fixed = new Set(pinnedKey ? pinnedKey.split("|") : [])
-    // A buttons column titled "Actions" is part of the list, not a choice.
-    const choosable = columns.filter((c, i) => {
-      const label = columnLabel(c as DataListColumn<never>)
-      return i > 0 && !fixed.has(c.id) && label !== "" && !(c.id === "actions" || label === "Actions")
-    })
-    const defaultValue = choosable.map((c) => c.id)
-    const chosen = value ? value.filter((id, i) => defaultValue.includes(id) && value.indexOf(id) === i) : defaultValue
-    // Columns that cannot be chosen stay where the list put them; the chosen ones fill the other places in order.
-    const queue = chosen.map((id) => choosable.find((c) => c.id === id)!)
-    const shown: DataListColumn<T>[] = []
-    for (const c of columns) {
-      if (!choosable.includes(c)) shown.push(c)
-      else if (queue.length) shown.push(queue.shift()!)
+    const choosable = columns.filter((c) => !fixed.has(c.id) && columnLabel(c as DataListColumn<never>) !== "")
+    const ids = choosable.map((c) => c.id)
+    const all = [SELECT_COLUMN, ...ids, ACTIONS_COLUMN]
+    // Optional columns are off until the person ticks them; Reset turns them off again.
+    const off = new Set(optionalKey ? optionalKey.split("|") : [])
+    const usual = all.filter((id) => !off.has(id))
+    const saved = value ?? null
+    let order = usual
+    if (saved) {
+      order = saved.filter((id, i) => all.includes(id) && saved.indexOf(id) === i)
+      // Saved before the first column and the two parts could be placed: they keep their old places.
+      const placedBefore = saved.some((id) => id === SELECT_COLUMN || id === hideKey(SELECT_COLUMN))
+      const first = columns[0]?.id
+      if (!placedBefore && first != null && ids.includes(first) && !order.includes(first)) order.unshift(first)
+      if (!order.includes(SELECT_COLUMN) && !saved.includes(hideKey(SELECT_COLUMN))) order.unshift(SELECT_COLUMN)
+      if (!order.includes(ACTIONS_COLUMN) && !saved.includes(hideKey(ACTIONS_COLUMN))) order.push(ACTIONS_COLUMN)
     }
+    // Columns that cannot be chosen stay where the list put them; the chosen ones fill the other places in order.
+    const queue = [...order]
+    const full: string[] = []
+    for (const id of [SELECT_COLUMN, ...columns.map((c) => c.id), ACTIONS_COLUMN]) {
+      if (!all.includes(id)) full.push(id)
+      else if (queue.length) full.push(queue.shift()!)
+    }
+    const shown = full.flatMap((id) => {
+      const c = columns.find((x) => x.id === id)
+      return c ? [c] : []
+    })
+    placements.set(shown, { order: full, name: columns[0]?.id, report })
+    const inMenu = (id: string) => (id === SELECT_COLUMN ? has.select : id === ACTIONS_COLUMN ? has.actions : true)
+    const labelOf = (id: string) =>
+      id === SELECT_COLUMN ? "Select" : id === ACTIONS_COLUMN ? "Actions" : columnLabel(choosable.find((c) => c.id === id) as DataListColumn<never>)
     return {
       columns: shown,
       menu: {
-        items: choosable.map((c) => ({ key: c.id, label: columnLabel(c as DataListColumn<never>) })),
-        value: chosen,
-        defaultValue,
-        onValueChange: (next: string[]) => onValueChange(next.join("|") === defaultValue.join("|") ? null : next),
+        items: all.filter(inMenu).map((id) => ({ key: id, label: labelOf(id) })),
+        value: order.filter(inMenu),
+        defaultValue: usual.filter(inMenu),
+        onValueChange: (next: string[]) => {
+          const keep = [...next]
+          // A part this list does not carry is not in the menu; it stays as it was saved.
+          if (!has.select && order.includes(SELECT_COLUMN)) keep.unshift(SELECT_COLUMN)
+          if (!has.actions && order.includes(ACTIONS_COLUMN)) keep.push(ACTIONS_COLUMN)
+          // A list always keeps one column of its own.
+          if (!keep.some((id) => ids.includes(id)) && !columns.some((c) => !ids.includes(c.id))) return
+          const out = [...keep, ...[SELECT_COLUMN, ACTIONS_COLUMN].filter((id) => !keep.includes(id)).map(hideKey)]
+          onValueChange(out.join("|") === usual.join("|") ? null : out)
+        },
       },
     }
-  }, [columns, value, onValueChange, pinnedKey])
+  }, [columns, value, onValueChange, pinnedKey, optionalKey, has, report])
 }
 
 /** The Columns menu under its list name: the same component as ColumnsMenu, which reports use too. */
@@ -594,7 +650,7 @@ const rowHeight = {
 
 function DataList<T>({
   rows,
-  columns,
+  columns: given,
   getRowId,
   sizeFrom,
   "aria-label": ariaLabel = "List",
@@ -606,6 +662,7 @@ function DataList<T>({
   onSortChange,
   onRowClick,
   rowEnd = "none",
+  actionsLabel = "Actions",
   rowMenu,
   renderExpanded,
   expanded: expandedProp,
@@ -686,7 +743,7 @@ function DataList<T>({
       // No narrower than MIN_DRAG (plus what the first column carries in front of its text), or than it
       // already is. The pointer's whole pixels are added to the width as it is, so nothing jumps by a
       // part of a pixel when the drag begins.
-      const least = MIN_DRAG + (id === columns[0]?.id ? 12 + leadCount * 40 : 0)
+      const least = MIN_DRAG + (id === columns[0]?.id ? 12 : 0) + slots(id) * 40
       px = Math.max(Math.min(least, startW), Math.round((startW + Math.round(ev.clientX - startX)) * 100) / 100)
       // Narrower uses up the column's empty room first; wider never adds to it.
       pad = Math.max(0, Math.min(startPad, startPad - (startW - px)))
@@ -715,6 +772,57 @@ function DataList<T>({
     commitWidths(next)
   }
   const selectable = !!onSelectedChange
+  /* The select circle and the row menu are parts the person places and hides like any column (owner,
+     12/08/2026). useListColumns says where, through `placements`; a list without it keeps Select
+     first and Actions last. Actions is a column of its own with its title. The select circle has no
+     title of its own, so it rides inside the column it sits before (or after the last one, when the
+     person put it at the end) and stays tight to it whatever room the list has. */
+  const placed = placements.get(given)
+  const hasMenu = rowEnd === "menu" && !!rowMenu
+  React.useEffect(() => {
+    placed?.report({ select: selectable, actions: hasMenu })
+  })
+  const givenById = new Map(given.map((c) => [c.id, c]))
+  const shownIds: string[] = []
+  let selectAt = -1
+  for (const id of placed?.order ?? [SELECT_COLUMN, ...given.map((c) => c.id), ACTIONS_COLUMN]) {
+    if (id === SELECT_COLUMN) selectAt = selectable ? shownIds.length : -1
+    else if (id === ACTIONS_COLUMN) {
+      if (hasMenu) shownIds.push(id)
+    } else if (givenById.has(id)) shownIds.push(id)
+  }
+  const actionsColumn: DataListColumn<T> = {
+    id: ACTIONS_COLUMN,
+    header: actionsLabel,
+    label: actionsLabel,
+    interactive: true,
+    overflow: "visible",
+    // At the list's right edge the menu stays against the edge, its title over it.
+    align: shownIds[shownIds.length - 1] === ACTIONS_COLUMN ? "end" : "start",
+    text: () => "",
+    // A row whose menu has no items (a payment line under a merchant) shows no button; the slot stays.
+    cell: (row) => {
+      const items = rowMenu?.(row)
+      return items == null || items === false ? <span aria-hidden="true" className="-my-1 inline-block h-8 w-8" /> : <RowMenu label="Row actions">{items}</RowMenu>
+    },
+  }
+  const columns: DataListColumn<T>[] = shownIds.flatMap((id) => {
+    const c = id === ACTIONS_COLUMN ? actionsColumn : givenById.get(id)
+    return c ? [c] : []
+  })
+  const selectHost =
+    selectAt < 0 || !columns.length
+      ? null
+      : selectAt < columns.length
+        ? { id: columns[selectAt]?.id, side: "lead" as const }
+        : { id: columns[columns.length - 1]?.id, side: "trail" as const }
+  // The column that names the row: it carries the expand arrow and the indent of sub-rows.
+  const nameId = placed?.name != null && givenById.has(placed.name) ? placed.name : given[0]?.id
+  const arrowOn = (id: string) => !!renderExpanded && id === nameId
+  const selectOn = (id: string, side: "lead" | "trail") => selectHost?.id === id && selectHost.side === side
+  /** Parts drawn in front of a column's content, each 1rem wide plus the 1.5rem gap. */
+  const leadSlots = (id: string) => (arrowOn(id) ? 1 : 0) + (selectOn(id, "lead") ? 1 : 0)
+  const slots = (id: string) => leadSlots(id) + (selectOn(id, "trail") ? 1 : 0)
   const picked = selected ?? []
   const anchor = React.useRef<string | null>(null)
   const ids = rows.map(getRowId)
@@ -771,13 +879,13 @@ function DataList<T>({
     else onSortChange(sort.dir === "asc" ? { column, dir: "desc" } : null)
   }
 
-  const showEnd = rowEnd === "menu" ? !!rowMenu : rowEnd === "chevron"
+  // The row menu is a column now (see actionsColumn); only the chevron is a slot at the row's end.
+  const showEnd = rowEnd === "chevron"
   /* The expand arrow and select circle sit inside the first column, a fixed
      gap before its content. Free room is shared out evenly between the
      columns (justify-content: space-between), so the first column stays at
      the left edge, the row end stays at the right edge, and every gap in
      between is the same. */
-  const leadCount = (renderExpanded ? 1 : 0) + (selectable ? 1 : 0)
   /* Column widths, settled once from every row the list can show (owner rule, 11/25/2026): the widest
      text of each column and its title, capped at the column's maxWidth. A page turn or a sort never
      moves a column. A column without `text` keeps the browser's max-content width and can shift. */
@@ -817,7 +925,7 @@ function DataList<T>({
         take(value, textWidth(value, c.primary ? 500 : 400, 13))
         if (children) for (const kid of children(row) ?? []) {
           const kidValue = c.text(kid)
-          take(kidValue, textWidth(kidValue, 400, 13) + (c === columns[0] ? 20 : 0))
+          take(kidValue, textWidth(kidValue, 400, 13) + (c.id === nameId ? 20 : 0))
         }
       }
       if (each.length) {
@@ -868,7 +976,7 @@ function DataList<T>({
   const colGap = sheet && sized[GAP_KEY] != null ? `${sized[GAP_KEY]}px` : "1.5rem"
   const tracks = [
     ...columns.map((c, i) => {
-      const extra = [i === 0 && leadCount ? "var(--lead)" : "", i === 0 ? "0.75rem" : "", i === last && !showEnd ? "0.75rem" : ""].filter(Boolean)
+      const extra = [slots(c.id) ? `${slots(c.id) * 2.5}rem` : "", i === 0 ? "0.75rem" : "", i === last && !showEnd ? "0.75rem" : ""].filter(Boolean)
       return fixedTrack(c as DataListColumn<never>, extra.length ? extra.join(" + ") : "0px")
     }),
     ...(showEnd ? ["max-content"] : []),
@@ -1072,6 +1180,7 @@ function DataList<T>({
     }
   }
 
+  const selectAll = <ListCheckbox checked={allPicked} indeterminate={pickedHere > 0 && !allPicked} onToggle={toggleAll} label="Select all" />
   const header =
     headerStyle === "hidden" ? null : (
       /* A right-click on the titles offers to give every dragged column back to the list (owner,
@@ -1113,18 +1222,11 @@ function DataList<T>({
                   "flex min-w-0 items-center whitespace-nowrap",
                   reachClass(c, i),
                   c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
-                  i === 0 && leadCount ? "gap-(--gap)" : alignClass(c.align),
+                  slots(c.id) ? "gap-(--gap)" : alignClass(c.align),
                 )}
               >
-              {i === 0 && renderExpanded ? <span aria-hidden="true" className="w-4 shrink-0" /> : null}
-              {i === 0 && selectable ? (
-                <ListCheckbox
-                  checked={allPicked}
-                  indeterminate={pickedHere > 0 && !allPicked}
-                  onToggle={toggleAll}
-                  label="Select all"
-                />
-              ) : null}
+              {arrowOn(c.id) ? <span aria-hidden="true" className="w-4 shrink-0" /> : null}
+              {selectOn(c.id, "lead") ? selectAll : null}
               {c.sortable && onSortChange ? (
                 <button
                   type="button"
@@ -1144,13 +1246,19 @@ function DataList<T>({
                 <span className={cn("truncate", caps ? "text-foreground/80" : "text-muted-foreground")}>{c.header}</span>
               )}
               {c.headerMenu ? <HeadMenu menu={c.headerMenu} caps={caps} /> : null}
+              {selectOn(c.id, "trail") ? (
+                <>
+                  <span aria-hidden="true" className="-ml-(--gap) flex-1" />
+                  {selectAll}
+                </>
+              ) : null}
               </div>
             </div>
           )
         })}
         {showEnd ? (
           <div role="columnheader">
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">Open</span>
           </div>
         ) : null}
       </ContextMenuTrigger>
@@ -1219,19 +1327,20 @@ function DataList<T>({
           hasKids && kidsOpen && "bg-muted/20 hover:bg-muted/40",
           // The line runs under the parent's name (past its select circle and marker), as a sidebar's
           // sub-items hang under their parent's label.
-          sub && "before:bg-sidebar-border/70 after:border-sidebar-border/70 before:absolute before:top-0 before:bottom-0 before:left-[4.1rem] before:w-px after:absolute after:top-0 after:left-[4.1rem] after:h-1/2 after:w-3 after:border-b after:border-l",
+          sub && columns[0]?.id === nameId && "before:bg-sidebar-border/70 after:border-sidebar-border/70 before:absolute before:top-0 before:bottom-0 before:left-[4.1rem] before:w-px after:absolute after:top-0 after:left-[4.1rem] after:h-1/2 after:w-3 after:border-b after:border-l",
           sub && last && "before:bottom-1/2",
         )}
       >
         {columns.map((c, i) => {
           const text = squeezes(c as DataListColumn<never>)
-          const lead = i === 0 && leadCount > 0
+          const lead = slots(c.id) > 0
+          const names = c.id === nameId
           // Longer than the column's settled width (the two-thirds rule or its cap): cut with "...", the
           // whole value on hover.
           const dragged = sized[c.id]
           const settled = dragged ?? widths[c.id]
           const whole = (text || dragged != null) && c.text && settled != null ? c.text(row) : ""
-          const cut = !!whole && textWidth(whole, c.primary && !sub ? 500 : 400, 13) + (sub && i === 0 ? 20 : 0) > settled!
+          const cut = !!whole && textWidth(whole, c.primary && !sub ? 500 : 400, 13) + (sub && names ? 20 : 0) > settled!
           const content = (
             <div
               role={lead ? undefined : "cell"}
@@ -1239,12 +1348,16 @@ function DataList<T>({
               data-cut={cut ? "" : undefined}
               data-sized={dragged != null ? "" : undefined}
               title={cut ? whole : undefined}
-              data-sub-cell={sub && i === 0 ? "" : undefined}
+              data-sub-cell={sub && names ? "" : undefined}
               onClick={c.interactive ? (e) => e.stopPropagation() : undefined}
               onKeyDown={c.interactive ? (e) => e.stopPropagation() : undefined}
               style={{
                 ...lastBox(c.id, i),
                 paddingRight: padOf(c.id),
+                // A sub-row's name starts just past the tick: the tick ends 4.85rem from the row's edge, and
+                // the cell starts after the row's padding and the parts in front of it. Moved off the first
+                // place, the name is simply set in a little.
+                paddingLeft: sub && names ? (i === 0 ? `max(0rem, ${4.35 - leadSlots(c.id) * 2.5}rem)` : "1.25rem") : undefined,
                 // Only a column the list could not measure needs its cap on the cell; the others have it in their track.
                 maxWidth: dragged != null || widths[c.id] != null ? undefined : capOf(c as DataListColumn<never>),
               }}
@@ -1258,18 +1371,20 @@ function DataList<T>({
                 !text && alignClass(c.align),
                 lead && "flex-1",
                 muted && !c.interactive && "opacity-50",
-                // Under the tick: the text starts just past it.
-                // Right after the tick: the tick ends at 4.85rem from the row's edge; the cell starts after the row's padding and the lead slots.
-                sub && i === 0 && "pl-[calc(4.35rem-var(--lead))]",
               )}
             >
               {c.cell(row)}
             </div>
           )
           if (!lead) return <React.Fragment key={c.id}>{content}</React.Fragment>
+          const circle = (
+            <div className="flex shrink-0">
+              {sub ? <span aria-hidden="true" className="inline-block size-4" /> : <ListCheckbox checked={on} onToggle={(e) => toggle(id, e)} label="Select row" />}
+            </div>
+          )
           return (
             <div key={c.id} role="cell" className="flex min-w-0 items-center gap-(--gap)">
-              {renderExpanded ? (
+              {arrowOn(c.id) ? (
                 <div className="flex shrink-0">
                   <button
                     type="button"
@@ -1285,29 +1400,15 @@ function DataList<T>({
                   </button>
                 </div>
               ) : null}
-              {selectable ? (
-                <div className="flex shrink-0">
-                  {sub ? <span aria-hidden="true" className="inline-block size-4" /> : <ListCheckbox checked={on} onToggle={(e) => toggle(id, e)} label="Select row" />}
-                </div>
-              ) : null}
+              {selectOn(c.id, "lead") ? circle : null}
               {content}
+              {selectOn(c.id, "trail") ? circle : null}
             </div>
           )
         })}
         {showEnd ? (
           <div role="cell" className="flex justify-end">
-            {/* A row whose menu has no items (a payment line under a merchant) shows no button; the slot stays. */}
-            {rowEnd === "menu" && rowMenu ? (
-              (() => {
-                const items = rowMenu(row)
-                return items == null || items === false ? <span aria-hidden="true" className="-my-1 inline-block h-8 w-8" /> : <RowMenu label="Row actions">{items}</RowMenu>
-              })()
-            ) : (
-              <ChevronRightIcon
-                aria-hidden="true"
-                className={cn("text-muted-foreground size-4", muted && "opacity-50")}
-              />
-            )}
+            <ChevronRightIcon aria-hidden="true" className={cn("text-muted-foreground size-4", muted && "opacity-50")} />
           </div>
         ) : null}
         {renderExpanded && open ? (
@@ -1340,8 +1441,6 @@ function DataList<T>({
           "--gap": "1.5rem",
           // The space between columns: 24px, or the shared gap frozen by the first drag.
           "--col-gap": colGap,
-          // Width of the select circle and expand arrow, each 1rem plus a gap.
-          "--lead": `calc(${leadCount} * (1rem + var(--gap)))`,
         } as React.CSSProperties
       }
     >
