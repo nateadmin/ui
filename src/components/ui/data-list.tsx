@@ -140,11 +140,18 @@ type DataListProps<T> = {
   onExpandedChange?: (ids: string[]) => void
   /**
    * Sub-rows (owner, 11/25/2026): the rows under a row, in the same columns, for example a merchant
-   * and its bounced payments. They fold from one place, the toolbar's ToolbarFoldAll (pass it
-   * `openRows` and `parentIds`); rows carry no chevron of their own. Sub-rows are indented, cannot
-   * be selected, and count for column widths. They sort with their parent, never on their own.
+   * and its bounced payments. A click on a row that has sub-rows opens or closes them (owner,
+   * 12/08/2026: on every list, not page by page), and the toolbar's ToolbarFoldAll opens or closes
+   * all of them (pass it `openRows` and `parentIds`); rows carry no chevron of their own. Sub-rows
+   * are indented, cannot be selected, and count for column widths. They sort with their parent,
+   * never on their own.
    */
   children?: (row: T) => T[] | undefined
+  /**
+   * Set false on the rare list where a row with sub-rows must do `onRowClick` instead of folding
+   * (a deal that opens its sheet and only carries a few requests under it). Default true.
+   */
+  foldOnRowClick?: boolean
   /** Which rows show their sub-rows. Controlled when passed; otherwise kept here (`defaultOpen`). */
   openRows?: string[]
   onOpenRowsChange?: (ids: string[]) => void
@@ -454,6 +461,7 @@ function DataList<T>({
   openRows: openRowsProp,
   onOpenRowsChange,
   defaultOpen = false,
+  foldOnRowClick = true,
   rowMuted,
   rowBand,
   rowVisited,
@@ -551,7 +559,7 @@ function DataList<T>({
   const [ownOpen, setOwnOpen] = React.useState<string[] | null>(null)
   const openRows = openRowsProp ?? ownOpen ?? (defaultOpen ? parentIds : [])
   const setOpenRows = onOpenRowsChange ?? setOwnOpen
-  void setOpenRows
+  const toggleOpenRow = (id: string) => setOpenRows(openRows.includes(id) ? openRows.filter((x) => x !== id) : [...openRows, id])
 
   const desktop = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
@@ -912,7 +920,10 @@ function DataList<T>({
     const muted = rowMuted?.(row) ?? false
     const band = rowBand?.(row) ?? false
     const visited = rowVisited?.(row) ?? false
-    const clickable = !!onRowClick
+    // A row with sub-rows folds on a click anywhere on it but its links and controls; other rows do the page's click.
+    const folds = hasKids && !sub && foldOnRowClick
+    const clickable = folds || !!onRowClick
+    const act = () => (folds ? toggleOpenRow(id) : onRowClick?.(row))
     return (
       <div
         key={id}
@@ -926,13 +937,13 @@ function DataList<T>({
         data-band={band ? "" : undefined}
         data-visited={visited ? "" : undefined}
         tabIndex={clickable ? 0 : undefined}
-        onClick={clickable ? () => onRowClick(row) : undefined}
+        onClick={clickable ? act : undefined}
         onKeyDown={
           clickable
             ? (e) => {
                 if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                   e.preventDefault()
-                  onRowClick(row)
+                  act()
                 }
               }
             : undefined

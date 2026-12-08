@@ -501,7 +501,7 @@ function DateRangePicker({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                 align="end"
-                className="max-h-[min(36rem,var(--available-height))] w-[min(24rem,calc(100vw-2rem))] p-0"
+                className="max-h-[min(36rem,var(--available-height))] w-[min(28rem,calc(100vw-2rem))] p-0"
               >
                 <DropdownMenuRadioGroup
                   value={draftPeriod ? draftPeriod.id : ""}
@@ -533,7 +533,7 @@ function DateRangePicker({
                             key={p.id}
                             value={p.id}
                             closeOnClick
-                            className="border-border data-checked:border-foreground data-checked:bg-foreground data-checked:text-background data-checked:focus:bg-foreground/90 data-checked:focus:text-background h-7 rounded-md border px-2.5 py-0 pr-2.5 text-[13px] tabular-nums [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden"
+                            className="border-border data-checked:border-foreground data-checked:bg-foreground data-checked:text-background data-checked:focus:bg-foreground/90 data-checked:focus:text-background h-7 rounded-md border px-2.5 py-0 pr-2.5 text-[12px] whitespace-nowrap tabular-nums [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden"
                           >
                             {presetLabel(p, today)}
                           </DropdownMenuRadioItem>
