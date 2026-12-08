@@ -288,6 +288,8 @@ function DateRangePicker({
   const [pickedId, setPickedId] = React.useState<string>()
   const fromRef = React.useRef<HTMLInputElement>(null)
   const toRef = React.useRef<HTMLInputElement>(null)
+  /** The popup's top row: the presets menu hangs from it and takes its width. */
+  const headRef = React.useRef<HTMLDivElement>(null)
   const months = useMonths()
 
   /* The draft reaches the page only when the popup closes with a whole range that changed. */
@@ -455,7 +457,7 @@ function DateRangePicker({
       <PopoverContent align="start" className="w-auto gap-0 p-0" initialFocus={fromRef}>
         {/* One row: start, end, then the Period menu. On a phone the date fields narrow to fit; on the
             narrowest phones Period wraps under them. */}
-        <div className="flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-1.5 border-b p-3 sm:flex-nowrap sm:gap-2">
+        <div ref={headRef} className="flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-1.5 border-b p-3 sm:flex-nowrap sm:gap-2">
           <DateSlot
             label="Start date"
             date={draft.from}
@@ -499,9 +501,14 @@ function DateRangePicker({
                   {draftPeriod ? presetLabel(draftPeriod, today) : "Presets"}
                   <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
                 </DropdownMenuTrigger>
+                {/* The menu hangs from the popup's top row, not from the button, and is exactly as wide
+                    as the popup: it never sticks out past the calendar behind it (owner, 12/08/2026). */}
                 <DropdownMenuContent
-                align="end"
-                className="max-h-[min(36rem,var(--available-height))] w-[min(28rem,calc(100vw-2rem))] p-0"
+                anchor={headRef}
+                align="start"
+                sideOffset={0}
+                data-slot="date-range-presets"
+                className="max-h-[min(36rem,var(--available-height))] w-(--anchor-width) max-w-(--anchor-width) min-w-0 p-0"
               >
                 <DropdownMenuRadioGroup
                   value={draftPeriod ? draftPeriod.id : ""}

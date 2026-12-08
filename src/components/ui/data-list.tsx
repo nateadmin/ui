@@ -790,10 +790,13 @@ function DataList<T>({
      beside it before it is cut (owner, 12/08/2026): the cell's box reaches across the gap on the side
      the text overflows to. Not past the row's own edge. */
   /* It goes further than the gap when the next column has room of its own on that side (a short date
-     in a wide column): the text is cut only 4px short of the neighbour's own text in the same row, not
-     at the neighbour's edge, and never drawn over it (owner, 12/08/2026). This is read from the cells
-     on screen after every draw, row by row, so a title's sort arrows and a pill's padding count as
-     the neighbour's content. Two neighbours that are both too narrow get half the gap each. */
+     in a wide column), and is never drawn over the neighbour's content: it stops 4px short of it. This
+     is read from the cells on screen after every draw, so a title's sort arrows and a pill's padding
+     count as the neighbour's content. Two neighbours that are both too narrow get half the gap each. */
+  /* One cut line per column, like a spreadsheet (owner, 12/08/2026): the title and every row of a
+     column reach exactly as far, which is as far as the tightest row allows. Before, each row and the
+     title had its own reach, and a right-aligned cell had none at all, so a title ran further left than
+     the numbers under it. */
   const reached = React.useRef<HTMLElement[]>([])
   React.useLayoutEffect(() => {
     const el = desktop.current
@@ -805,6 +808,7 @@ function DataList<T>({
     reached.current = []
     const side = new Map(columns.map((c) => [c.id, c.overflow === "visible" ? "none" : c.align ?? "start"]))
     const idOf = (cell: HTMLElement) => cell.dataset.col ?? cell.dataset.head ?? ""
+    const range = document.createRange()
     // How much of a cell's content does not fit: its own, and any cut text inside it.
     const over = (cell: HTMLElement) => {
       // A title's sort button hangs 4px outside its cell for its hover shade; that is not cut text.
@@ -812,43 +816,70 @@ function DataList<T>({
       cell.querySelectorAll<HTMLElement>(".truncate").forEach((t) => {
         n += Math.max(0, t.scrollWidth - t.clientWidth)
       })
+      // Content pushed to the right overflows to the left, which scrollWidth does not count: measure what is drawn.
+      if (!n && cell.dataset.head == null && side.get(idOf(cell)) === "end" && cell.firstChild) {
+        range.selectNodeContents(cell)
+        const ink = range.getBoundingClientRect()
+        if (ink.width) n = Math.max(0, Math.ceil(cell.getBoundingClientRect().left - ink.left))
+      }
       return n
     }
-    const range = document.createRange()
-    const writes: [HTMLElement, "marginLeft" | "marginRight", number][] = []
-    el.querySelectorAll<HTMLElement>('[role="row"]').forEach((row) => {
-      const cells = Array.from(row.querySelectorAll<HTMLElement>("[data-col],[data-head]"))
-      if (cells.length < 2) return
-      const needs = cells.map(over)
-      if (!needs.some((n) => n > 0)) return
-      const boxes = cells.map((c) => c.getBoundingClientRect())
+    const rows = Array.from(el.querySelectorAll<HTMLElement>('[role="row"]'))
+      .map((row) => Array.from(row.querySelectorAll<HTMLElement>("[data-col],[data-head]")))
+      .filter((cells) => cells.length >= 2)
+    // What each column is short of: the most any of its cells is.
+    const need = new Map<string, number>()
+    const short = rows.map((cells) => cells.map(over))
+    rows.forEach((cells, r) => {
       cells.forEach((cell, i) => {
-        const need = needs[i] ?? 0
-        const a = side.get(idOf(cell))
-        if (!need || (a !== "start" && a !== "end")) return
-        const left = a === "end"
-        const j = left ? i - 1 : i + 1
-        const other = cells[j]
-        const box = boxes[i]
-        const theirs = boxes[j]
-        if (!other || !box || !theirs) return
-        const gap = left ? box.left - theirs.right : theirs.left - box.right
-        const facing = side.get(idOf(other)) === (left ? "start" : "end")
-        let reach = gap / 2 - 2
-        if (!((needs[j] ?? 0) > 0 && facing)) {
-          range.selectNodeContents(other)
-          const ink = range.getBoundingClientRect()
-          if (!ink.width) reach = gap - 4
-          else reach = (left ? box.left - Math.min(ink.right, theirs.right) : Math.max(ink.left, theirs.left) - box.right) - 4
-        }
-        // One pixel over what is missing: widths are read rounded, and a hair short still shows "...".
-        const px = Math.min(need + 1, Math.floor(reach))
-        if (px > 0) writes.push([cell, left ? "marginLeft" : "marginRight", px])
+        const n = short[r]?.[i] ?? 0
+        if (n > (need.get(idOf(cell)) ?? 0)) need.set(idOf(cell), n)
       })
     })
-    for (const [cell, prop, px] of writes) {
-      cell.style[prop] = `-${px}px`
-      reached.current.push(cell)
+    if (need.size) {
+      // How far each short column may reach: as far as the row with the least room beside it.
+      const reach = new Map<string, number>()
+      for (const cells of rows) {
+        let boxes: DOMRect[] | null = null
+        cells.forEach((cell, i) => {
+          const id = idOf(cell)
+          const a = side.get(id)
+          if (!need.get(id) || (a !== "start" && a !== "end")) return
+          const left = a === "end"
+          const j = left ? i - 1 : i + 1
+          const other = cells[j]
+          boxes ??= cells.map((c) => c.getBoundingClientRect())
+          const box = boxes[i]
+          const theirs = boxes[j]
+          // The first or last column has no gap to reach into.
+          if (!other || !box || !theirs) {
+            reach.set(id, 0)
+            return
+          }
+          const gap = left ? box.left - theirs.right : theirs.left - box.right
+          const facing = side.get(idOf(other)) === (left ? "start" : "end")
+          let room = gap / 2 - 2
+          if (!((need.get(idOf(other)) ?? 0) > 0 && facing)) {
+            range.selectNodeContents(other)
+            const ink = range.getBoundingClientRect()
+            if (!ink.width) room = gap - 4
+            else room = (left ? box.left - Math.min(ink.right, theirs.right) : Math.max(ink.left, theirs.left) - box.right) - 4
+          }
+          reach.set(id, Math.min(reach.get(id) ?? Infinity, room))
+        })
+      }
+      for (const cells of rows) {
+        for (const cell of cells) {
+          const id = idOf(cell)
+          const n = need.get(id)
+          if (!n) continue
+          // One pixel over what is missing: widths are read rounded, and a hair short still shows "...".
+          const px = Math.min(n + 1, Math.floor(reach.get(id) ?? 0))
+          if (px <= 0) continue
+          cell.style[side.get(id) === "end" ? "marginLeft" : "marginRight"] = `-${px}px`
+          reached.current.push(cell)
+        }
+      }
     }
   })
   const alignClass = (a?: DataListColumn<T>["align"]) =>
