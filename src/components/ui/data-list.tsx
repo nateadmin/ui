@@ -704,53 +704,69 @@ function DataList<T>({
   const caps = headerStyle === "caps"
   /* A column narrower than its text (a dragged column, or a long title) runs its text over the gap
      beside it before it is cut (owner, 12/08/2026): the cell's box reaches across the gap on the side
-     the text overflows to, stopping 6px short of the next column so two texts never touch. Where a
-     left-aligned column sits before a right-aligned one, both run into the same gap, so each gets half
-     of it. Not past the row's own edge. */
+     the text overflows to. Not past the row's own edge. */
   /* It goes further than the gap when the next column has room of its own on that side (a short date
-     in a wide column): the text is cut only 6px short of the neighbour's own text in the same row,
-     not at the neighbour's edge (owner, 12/08/2026). `need` gives the width a column's content takes
-     in that row, or null when the list can't know it; then the reach stops at the gap as before. */
-  const GAP = 24
-  const edgeOf = (i: number) => (i === 0 ? 12 + leadCount * (16 + GAP) : 0) + (i === last && !showEnd ? 12 : 0)
-  const trackPx = (i: number): number | null => {
-    const c = columns[i]
-    if (!c) return null
-    const set = sized[c.id]
-    if (set != null) return set
-    const w = widths[c.id]
-    if (w == null) return null
-    const cap = /^([\d.]+)(rem|px)$/.exec(capOf(c as DataListColumn<never>))
-    if (!cap) return null
-    return Math.min(w + (extra[c.id] ?? 0), Number(cap[1]) * (cap[2] === "rem" ? 16 : 1)) + edgeOf(i)
-  }
-  const spill = (i: number, need: (i: number) => number | null): React.CSSProperties | undefined => {
-    const a = columns[i]?.align
-    if (a === "center") return undefined
-    const left = a === "end"
-    const j = left ? i - 1 : i + 1
-    if (j < 0 || j > last) return undefined
-    const mine = need(i)
-    const room = trackPx(i)
-    // It fits: the cell keeps to its own column.
-    if (mine != null && room != null && mine <= room) return undefined
-    const other = columns[j]?.align ?? "start"
-    const facing = left ? other === "start" : other === "end"
-    let px = GAP - 6
-    if (facing) {
-      const theirs = need(j)
-      const theirRoom = trackPx(j)
-      const free = theirs != null && theirRoom != null ? theirRoom - theirs : -1
-      // A neighbour that is itself too narrow runs into the same gap: half each.
-      px = free >= 0 ? GAP + free - 6 : GAP / 2 - 3
+     in a wide column): the text is cut only 4px short of the neighbour's own text in the same row, not
+     at the neighbour's edge, and never drawn over it (owner, 12/08/2026). This is read from the cells
+     on screen after every draw, row by row, so a title's sort arrows and a pill's padding count as
+     the neighbour's content. Two neighbours that are both too narrow get half the gap each. */
+  const reached = React.useRef<HTMLElement[]>([])
+  React.useLayoutEffect(() => {
+    const el = desktop.current
+    if (!el) return
+    for (const cell of reached.current) {
+      cell.style.marginLeft = ""
+      cell.style.marginRight = ""
     }
-    return left ? { marginLeft: -px } : { marginRight: -px }
-  }
-  const headNeed = (i: number) => {
-    const c = columns[i]
-    if (!c || typeof c.header !== "string") return null
-    return textWidth(c.header, 600, 11, 0.5) + (c.sortable ? 20 : 0) + edgeOf(i)
-  }
+    reached.current = []
+    const side = new Map(columns.map((c) => [c.id, c.overflow === "visible" ? "none" : c.align ?? "start"]))
+    const idOf = (cell: HTMLElement) => cell.dataset.col ?? cell.dataset.head ?? ""
+    // How much of a cell's content does not fit: its own, and any cut text inside it.
+    const over = (cell: HTMLElement) => {
+      // A title's sort button hangs 4px outside its cell for its hover shade; that is not cut text.
+      let n = cell.dataset.head != null ? 0 : Math.max(0, cell.scrollWidth - cell.clientWidth)
+      cell.querySelectorAll<HTMLElement>(".truncate").forEach((t) => {
+        n += Math.max(0, t.scrollWidth - t.clientWidth)
+      })
+      return n
+    }
+    const range = document.createRange()
+    const writes: [HTMLElement, "marginLeft" | "marginRight", number][] = []
+    el.querySelectorAll<HTMLElement>('[role="row"]').forEach((row) => {
+      const cells = Array.from(row.querySelectorAll<HTMLElement>("[data-col],[data-head]"))
+      if (cells.length < 2) return
+      const needs = cells.map(over)
+      if (!needs.some((n) => n > 0)) return
+      const boxes = cells.map((c) => c.getBoundingClientRect())
+      cells.forEach((cell, i) => {
+        const need = needs[i] ?? 0
+        const a = side.get(idOf(cell))
+        if (!need || (a !== "start" && a !== "end")) return
+        const left = a === "end"
+        const j = left ? i - 1 : i + 1
+        const other = cells[j]
+        const box = boxes[i]
+        const theirs = boxes[j]
+        if (!other || !box || !theirs) return
+        const gap = left ? box.left - theirs.right : theirs.left - box.right
+        const facing = side.get(idOf(other)) === (left ? "start" : "end")
+        let reach = gap / 2 - 2
+        if (!((needs[j] ?? 0) > 0 && facing)) {
+          range.selectNodeContents(other)
+          const ink = range.getBoundingClientRect()
+          if (!ink.width) reach = gap - 4
+          else reach = (left ? box.left - Math.min(ink.right, theirs.right) : Math.max(ink.left, theirs.left) - box.right) - 4
+        }
+        // One pixel over what is missing: widths are read rounded, and a hair short still shows "...".
+        const px = Math.min(need + 1, Math.floor(reach))
+        if (px > 0) writes.push([cell, left ? "marginLeft" : "marginRight", px])
+      })
+    })
+    for (const [cell, prop, px] of writes) {
+      cell.style[prop] = `-${px}px`
+      reached.current.push(cell)
+    }
+  })
   const alignClass = (a?: DataListColumn<T>["align"]) =>
     a === "end" ? "justify-end text-right" : a === "center" ? "justify-center text-center" : ""
 
@@ -797,13 +813,18 @@ function DataList<T>({
                   "absolute inset-y-0 z-20 cursor-col-resize touch-none",
                   // The last column's edge stays inside the row: sticking out past it made the list 2px
                   // wider than its window, which drew the sideways scroll bar with nothing to scroll.
-                  i === columns.length - 1 ? "-right-2 w-3" : "-right-3.5 w-4",
-                  "after:bg-border after:absolute after:inset-y-0.5 after:left-1/2 after:w-px after:opacity-0 after:transition-opacity hover:after:opacity-100",
-                  dragWidth?.id === c.id && "after:bg-foreground/60 after:opacity-100",
+                  // Between two columns the grip sits in the middle of the 24px gap and shows where the
+                  // column ends: a short, faint line like a separator (owner, 12/08/2026). It grows and
+                  // darkens under the pointer. The last column has no line until the pointer is on it.
+                  i === columns.length - 1
+                    ? "-right-2 w-3 after:inset-y-0.5 after:opacity-0 hover:after:opacity-100"
+                    : "-right-5 w-4 after:inset-y-2.5 after:opacity-60 hover:after:inset-y-0.5 hover:after:opacity-100",
+                  "after:bg-border hover:after:bg-foreground/40 after:absolute after:left-1/2 after:w-px after:transition-all",
+                  dragWidth?.id === c.id && "after:bg-foreground/60 after:inset-y-0.5 after:opacity-100",
                 )}
               />
               <div
-                style={spill(i, headNeed)}
+                data-head={c.id}
                 className={cn(
                   "flex min-w-0 items-center whitespace-nowrap",
                   c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
@@ -824,17 +845,18 @@ function DataList<T>({
                   type="button"
                   onClick={() => sortBy(c.id)}
                   className={cn(
-                    "hover:text-foreground -mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 outline-none sf-focus",
+                    // The title is cut with "..." when the column is too narrow; the sort arrows always stay whole.
+                    "hover:text-foreground -mx-1 inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 outline-none sf-focus",
                     // Buttons don't take text-transform from their parent, so CAPS is set here too.
                     caps && "uppercase",
                     active ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  {c.header}
+                  <span className="truncate">{c.header}</span>
                   <SortIcon dir={dir} />
                 </button>
               ) : (
-                <span className={caps ? "text-foreground/80" : "text-muted-foreground"}>{c.header}</span>
+                <span className={cn("truncate", caps ? "text-foreground/80" : "text-muted-foreground")}>{c.header}</span>
               )}
               </div>
             </div>
@@ -907,11 +929,6 @@ function DataList<T>({
         )}
       >
         {columns.map((c, i) => {
-          const rowNeed = (k: number) => {
-            const col = columns[k]
-            if (!col?.text || (sub && k === 0)) return null
-            return textWidth(col.text(row), col.primary && !sub ? 500 : 400, 13) + (extra[col.id] ?? 0) + edgeOf(k)
-          }
           const text = squeezes(c as DataListColumn<never>)
           const lead = i === 0 && leadCount > 0
           // Longer than the column's settled width (the two-thirds rule or its cap): cut with "...", the
@@ -933,7 +950,6 @@ function DataList<T>({
               style={{
                 // Only a column the list could not measure needs its cap on the cell; the others have it in their track.
                 maxWidth: dragged != null || widths[c.id] != null ? undefined : capOf(c as DataListColumn<never>),
-                ...(c.overflow !== "visible" ? spill(i, rowNeed) : undefined),
               }}
               className={cn(
                 "min-w-0 whitespace-nowrap",
