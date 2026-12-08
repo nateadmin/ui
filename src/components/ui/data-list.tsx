@@ -673,6 +673,21 @@ function DataList<T>({
 
   const cards = layout === "cards"
   const caps = headerStyle === "caps"
+  /* A column narrower than its text (a dragged column, or a long title) runs its text over the gap
+     beside it before it is cut (owner, 12/08/2026): the cell's box reaches across the gap on the side
+     the text overflows to, stopping 6px short of the next column so two texts never touch. Where a
+     left-aligned column sits before a right-aligned one, both run into the same gap, so each gets half
+     of it. Not past the row's own edge. */
+  const spill = (a: DataListColumn<T>["align"] | undefined, i: number) => {
+    if (a === "center") return false
+    if (a === "end") {
+      if (i === 0) return false
+      const shared = (columns[i - 1]?.align ?? "start") === "start"
+      return shared ? "ml-[calc(3px-var(--gap)/2)]" : "ml-[calc(6px-var(--gap))]"
+    }
+    if (i >= columns.length - 1) return false
+    return columns[i + 1]?.align === "end" ? "mr-[calc(3px-var(--gap)/2)]" : "mr-[calc(6px-var(--gap))]"
+  }
   const alignClass = (a?: DataListColumn<T>["align"]) =>
     a === "end" ? "justify-end text-right" : a === "center" ? "justify-center text-center" : ""
 
@@ -726,6 +741,7 @@ function DataList<T>({
                   "flex min-w-0 items-center whitespace-nowrap",
                   c.overflow === "visible" ? "relative z-10 overflow-visible" : "overflow-hidden",
                   i === 0 && leadCount ? "gap-(--gap)" : alignClass(c.align),
+                  spill(c.align, i),
                 )}
               >
               {i === 0 && renderExpanded ? <span aria-hidden="true" className="w-4 shrink-0" /> : null}
@@ -851,6 +867,7 @@ function DataList<T>({
                 text ? "truncate" : c.overflow === "visible" ? "relative z-10 flex items-center gap-1.5 overflow-visible" : "flex items-center gap-1.5 overflow-hidden",
                 text && c.align === "end" && "text-right",
                 !text && alignClass(c.align),
+                c.overflow !== "visible" && spill(c.align, i),
                 lead && "flex-1",
                 muted && !c.interactive && "opacity-50",
                 // Under the tick: the text starts just past it.
