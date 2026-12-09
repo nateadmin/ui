@@ -209,6 +209,14 @@ function Toolbar({
         "[&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:border-border [&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:bg-background [&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:text-foreground dark:[&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:border-input dark:[&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:bg-input/30",
         // Export alone in the actions slot still takes Export's place.
         "[&>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-5 [&>[data-slot=toolbar-export]]:order-5 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
+        // Where Export is the only action it IS the page's call to action, so it takes the main action's place:
+        // last on the bar, after Columns (owner, 12/09/2026: a filled Export sat left of Columns on Sales Rep
+        // Commissions). Beside a filled main action it stays a plain square before Columns, as above.
+        "[&:not(:has([data-slot=button][class~=bg-primary]))>[data-slot=toolbar-export]]:order-7 [&:not(:has([data-slot=button][class~=bg-primary]))>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-7",
+        // The same when that Export shares the actions slot with a plain named button (Billing Rep Commissions:
+        // "Send Email Report" beside Export). The slot steps aside so each part is placed by the bar itself: the named
+        // button stays with the named parts and Export goes last.
+        "[&:not(:has([data-slot=button][class~=bg-primary]))>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]):not(:has(>[data-slot=toolbar-export]:only-child))]:contents [&:not(:has([data-slot=button][class~=bg-primary]))>[data-slot=toolbar-actions]:not(:has(>[data-slot=toolbar-export]:only-child))>[data-slot=toolbar-export]]:order-7",
         // The square is the smallest thing on a bar (owner, 12/09/2026: a two-letter "TR" button sat 32px wide
         // in a 36px bar). No button, the library's or a page's own, is ever narrower than it is tall. Written
         // with :where() so it is only a floor: a part that sets its own minimum width keeps it.
