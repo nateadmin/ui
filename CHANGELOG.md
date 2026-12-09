@@ -1,5 +1,12 @@
 # @nateadmin/ui
 
+## 0.36.1
+
+### Patch Changes
+
+- 5246776: ToolbarFilter: a multi-select filter is as wide as "Label: All" and the count ("Label: 2"), no longer the longest option. One picked option shows by its name alone inside that room, cut with "..." past it, with the whole text on hover.
+- 5246776: Toolbar: no button on a bar is narrower than the 36px square, a page's own short text button included.
+
 ## 0.36.0
 
 ### Minor Changes
