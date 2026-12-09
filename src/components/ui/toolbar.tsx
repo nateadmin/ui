@@ -193,17 +193,19 @@ function Toolbar({
         "[&>[data-slot=toolbar-report-library]]:-order-3 [&>[data-slot=toolbar-views]]:-order-3 [&>[data-slot=toolbar-saved-views]]:-order-3 [&>[data-slot=toolbar-tabs][data-dropdown]]:-order-3",
         "[&>[data-slot=toolbar-search]]:-order-2 [&>[data-slot=toolbar-tabs]:not([data-dropdown])]:-order-1",
         // The icon squares are one group at the bar's right end, with nothing between them (owner,
-        // 12/08/2026): Expand All, Status, the date range, Filters, Columns, and Export all the way to the
+        // 12/08/2026): Expand All, Status, the date range, Filters, Export, and Columns all the way to the
         // right. Every part with a name on it (fields, dropdowns, Chat, Add user, the page's own actions)
         // sits before the group. People learn the icons, and the bar keeps its room for the search and tabs.
-        "[&>[data-slot=toolbar-fold-all]]:order-1 [&>[data-slot=toolbar-filter][data-status]]:order-2 [&>[data-slot=date-range-trigger]]:order-3 [&>[data-slot=toolbar-filter-dialog]]:order-4 [&>[data-slot=customize-menu-trigger]]:order-5",
+        "[&>[data-slot=toolbar-fold-all]]:order-1 [&>[data-slot=toolbar-filter][data-status]]:order-2 [&>[data-slot=date-range-trigger]]:order-3 [&>[data-slot=toolbar-filter-dialog]]:order-4 [&>[data-slot=customize-menu-trigger]]:order-6",
+        // Columns is the last square on every bar (owner, 12/09/2026): Export sits just before it, and only the
+        // page's main action may come after it.
         // The page's main action (Add user, New task: the filled button) is the last thing on the bar, to the
         // right of every icon square (owner, 12/09/2026: the call to action is always on the far right). The
         // actions slot follows it there when it holds one, and inside the slot it comes after Export. It is found
         // by its fill, so an app's own copy of Button is placed the same way.
         "[&>[data-slot=button][class~=bg-primary]]:order-7 [&>[data-slot=toolbar-actions]:has(>[data-slot=button][class~=bg-primary])]:order-7 [&_[data-slot=toolbar-actions]>[data-slot=button][class~=bg-primary]]:order-[10000]",
-        // Export alone in the actions slot is still the last square.
-        "[&>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-6 [&>[data-slot=toolbar-export]]:order-6 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
+        // Export alone in the actions slot still takes Export's place.
+        "[&>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-5 [&>[data-slot=toolbar-export]]:order-5 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
         // The square is the smallest thing on a bar (owner, 12/09/2026: a two-letter "TR" button sat 32px wide
         // in a 36px bar). No button, the library's or a page's own, is ever narrower than it is tall. Written
         // with :where() so it is only a floor: a part that sets its own minimum width keeps it.
