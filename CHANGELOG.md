@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.36.0
+
+### Minor Changes
+
+- 7d5a2bf: Toolbar: beside a search, a dropdown or field stays as wide as its own text and the search takes the free room; with no search the fields share the room as before. The page's main action (the filled button) is always the last part of the bar, after the icon squares.
+
 ## 0.35.0
 
 ### Minor Changes
