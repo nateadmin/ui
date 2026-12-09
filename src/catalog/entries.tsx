@@ -29,6 +29,7 @@ import { SimplyFundingReport } from "./report-sample"
 import { SimpleCheckboxDemo, SplashCheckboxDemo } from "./checkbox-samples"
 import { ListBuilder } from "./list-builder"
 import { UploadDialogDemo } from "./upload-sample"
+import { StatStripDemo } from "./stat-strip-sample"
 
 export type CatalogExample = { name: string; render: () => ReactNode; minHeight?: number }
 export type CatalogEntry = { id: string; name: string; examples: CatalogExample[] }
@@ -409,6 +410,11 @@ export const catalog: CatalogEntry[] = [
     id: "upload",
     name: "Upload",
     examples: [{ name: "UploadDialog: drop several files, watch each one go up, retry a failure (pretend server)", render: () => <UploadDialogDemo />, minHeight: 640 }],
+  },
+  {
+    id: "metric-bar",
+    name: "Metric bar",
+    examples: [{ name: "StatStrip: the collapsible metric bar above a list. Click a bar to open or fold it; pick a width to see the columns change", render: () => <StatStripDemo />, minHeight: 620 }],
   },
   {
     id: "toolbar",
