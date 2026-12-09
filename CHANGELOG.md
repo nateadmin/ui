@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.37.3
+
+### Patch Changes
+
+- 08862cf: ListPage: the Columns button is on every ListPage bar, after Export and before the page's actions. Pass `columns` and `onColumnsChange` to save the person's choice; without them it lasts until the page is left.
+
 ## 0.37.2
 
 ### Patch Changes
