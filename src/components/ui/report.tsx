@@ -581,9 +581,13 @@ type ReportProps<Row> = {
    * report has no Filters dialog), with the
    * library's periods (days, weeks, months, quarters, years), and counts as one applied filter.
    */
-  dateRange?: Omit<React.ComponentProps<typeof DateRangePicker>, "value" | "onChange"> & {
+  dateRange?: Omit<React.ComponentProps<typeof DateRangePicker>, "value" | "onChange" | "field"> & {
     value: { from?: Date; to?: Date }
     onValueChange: (value: { from?: Date; to?: Date }) => void
+    /** The date column in use, of `fields`. With `onFieldChange` the person can change it: a choice
+        beside the date range, never inside the calendar. */
+    field?: string
+    onFieldChange?: (field: string) => void
     /** What the dates are of, when "Date range" is not enough, for example "Funding month". */
     label?: string
   }
@@ -643,7 +647,7 @@ function Report<Row>({
   className,
 }: ReportProps<Row>) {
   const dated = !!(dateRange?.value.from || dateRange?.value.to)
-  const { value: dateValue, onValueChange: onDateChange, label: dateLabel = "Date range", ...datePicker } = dateRange ?? {
+  const { value: dateValue, onValueChange: onDateChange, label: dateLabel = "Date range", onFieldChange: onDateFieldChange, ...datePicker } = dateRange ?? {
     value: {},
     onValueChange: () => {},
   }
@@ -679,7 +683,17 @@ function Report<Row>({
           >
             {dateRange ? (
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium">{dateLabel}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium">{dateLabel}</span>
+                  {datePicker.fields && datePicker.fields.length > 1 && onDateFieldChange ? (
+                    <ToolbarFilter
+                      label="Date"
+                      options={datePicker.fields.map((f) => ({ value: f.id, label: f.label }))}
+                      value={datePicker.field ?? datePicker.fields[0]?.id ?? ""}
+                      onValueChange={onDateFieldChange}
+                    />
+                  ) : null}
+                </div>
                 <DateRangePicker
                   presets={defaultDatePresets}
                   timeZone="America/New_York"
@@ -693,7 +707,7 @@ function Report<Row>({
             {filters.children}
           </ToolbarFilterDialog>
         ) : null}
-        {dateRange && !filters ? <ToolbarDateRange {...datePicker} value={dateValue} onValueChange={onDateChange} /> : null}
+        {dateRange && !filters ? <ToolbarDateRange {...datePicker} onFieldChange={onDateFieldChange} value={dateValue} onValueChange={onDateChange} /> : null}
         {exportMenu ? <ToolbarExport {...exportMenu} /> : null}
       </Toolbar>
       <div className={cn("flex min-w-0 flex-col overflow-x-hidden", stacked ? "gap-3" : "min-h-0 flex-1 gap-3")}>

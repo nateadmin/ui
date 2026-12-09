@@ -669,6 +669,7 @@ function ToolbarDateRange({
   fields,
   field,
   onFieldChange,
+  onFieldsChange,
   className,
 }: {
   value: ToolbarDateRangeValue
@@ -679,13 +680,25 @@ function ToolbarDateRange({
   timeZone?: string
   /** Earliest and latest date in the rows now shown; filled in (gray) while no range is set. */
   dataRange?: ToolbarDateRangeValue
-  /** The date columns the range can filter. The field shows the one in use ("Funding date: ..."). */
+  /**
+   * The date columns the range can filter. With more than one, which of them the range applies to is a
+   * filter of its own on the bar, "Date: Submitted", beside the calendar and never inside it (owner,
+   * 12/09/2026). Pass `onFieldsChange` and an array in `field` for a multi-select: the range then matches
+   * a row when any picked date falls in it, and none picked means any of them. `onFieldChange` with one
+   * id keeps it a single choice, for a list that can only be read by one date at a time.
+   */
   fields?: Array<{ id: string; label: string }>
-  field?: string
+  field?: string | string[]
   onFieldChange?: (field: string) => void
+  onFieldsChange?: (fields: string[]) => void
   className?: string
 }) {
-  return (
+  const options = (fields ?? []).map((f) => ({ value: f.id, label: f.label }))
+  const picked = Array.isArray(field) ? field : field ? [field] : []
+  const choose = options.length > 1 && (onFieldsChange || onFieldChange)
+  // No date picked means every date, which the calendar names "Date range".
+  const inUse = picked.length ? picked : undefined
+  const picker = (
     <DateRangePicker
       value={value}
       onChange={onValueChange}
@@ -696,10 +709,20 @@ function ToolbarDateRange({
       iconOnly
       dataRange={dataRange}
       fields={fields}
-      field={field}
-      onFieldChange={onFieldChange}
+      field={inUse}
       className={className}
     />
+  )
+  if (!choose) return picker
+  return (
+    <>
+      {onFieldsChange ? (
+        <ToolbarFilter multiple label="Date" placeholder="All" options={options} values={picked} onValuesChange={onFieldsChange} />
+      ) : (
+        <ToolbarFilter label="Date" options={options} value={picked[0] ?? options[0]?.value ?? ""} onValueChange={(v) => onFieldChange?.(v)} />
+      )}
+      {picker}
+    </>
   )
 }
 

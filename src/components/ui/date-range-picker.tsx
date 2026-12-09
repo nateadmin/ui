@@ -241,7 +241,6 @@ function DateRangePicker({
   dataRange,
   fields,
   field,
-  onFieldChange,
   iconOnly = false,
   className,
 }: {
@@ -270,11 +269,11 @@ function DateRangePicker({
       show these (in gray) and the calendar opens on them. */
   dataRange?: DateRange
   /** The date columns the range can apply to, when the data has more than one. The field names the
-      one in use ("Funding date: ...") and the picker has a menu to change it. */
+      ones in use ("Funding Date"). Choosing among them is a filter of its own, outside the picker
+      (owner, 12/09/2026): ToolbarDateRange puts it on the bar. */
   fields?: Array<{ id: string; label: string }>
-  /** The date column in use, by id. */
-  field?: string
-  onFieldChange?: (field: string) => void
+  /** The date column in use, by id; several when the range matches any of them. */
+  field?: string | string[]
   className?: string
 }) {
   // Every date is read as its calendar day. A page that passed "now" or noon used to make each
@@ -389,7 +388,9 @@ function DateRangePicker({
   const active = matchOf(v)
   const draftPeriod = matchOf(range)
   // What the field holds, in words: the hover tip and screen reader text of an icon-only trigger.
-  const tipOf = fields?.find((f) => f.id === field)?.label ?? "Date range"
+  const fieldsInUse = (fields ?? []).filter((f) => (Array.isArray(field) ? field.includes(f.id) : f.id === field))
+  const fieldName = fieldsInUse.length ? fieldsInUse.map((f) => f.label).join(" or ") : undefined
+  const tipOf = fieldName ?? "Date range"
   const tip = active && today ? `${tipOf}: ${presetLabel(active, today)}` : v.from && v.to ? `${tipOf}: ${formatDate(v.from)} to ${formatDate(v.to)}` : tipOf
 
   return (
@@ -400,7 +401,7 @@ function DateRangePicker({
             variant="outline"
             size="lg"
             data-slot="date-range-trigger"
-            title={iconOnly ? tip : fields?.find((f) => f.id === field)?.label}
+            title={iconOnly ? tip : fieldName}
             className={cn(
               iconOnly
                 ? "relative size-9! min-w-0 shrink-0 grow-0! basis-9! justify-center gap-0 overflow-visible p-0!"
@@ -444,13 +445,11 @@ function DateRangePicker({
             const to = v.from && v.to ? v.to : sample
             // A period is named with what it is a period of ("Date range: 30 days", or the date column),
             // so the field reads as a date range and not as a bare "30 days" (owner, 12/03/2026).
-            const periodOf = fieldLabels?.find((f) => f.id === field)?.label ?? "Date range"
+            const periodOf = fieldName ?? "Date range"
             return [
-              ...(fieldLabels
-                ? fieldLabels.map((f) =>
-                    layer(f.id === field ? "empty" : `f:${f.id}`, f.label, "text-muted-foreground"),
-                  )
-                : [layer("empty", placeholder, "text-muted-foreground")]),
+              // Every column name is laid out (hidden) so the field is wide enough for any one of them.
+              ...(fieldLabels ?? []).map((f) => layer(`f:${f.id}`, f.label, "text-muted-foreground")),
+              layer("empty", fieldName ?? placeholder, "text-muted-foreground"),
               // A set range is shown a size smaller, so the field stays compact.
               layer(
                 "dates",
@@ -598,42 +597,8 @@ function DateRangePicker({
           className="p-3"
         />
         <div className="flex items-center justify-between gap-3 border-t px-3 py-2">
-          {fields && fields.length > 1 && onFieldChange ? (
-            // Which date column the range applies to. Long lists scroll.
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label="Date to filter by"
-                    data-slot="date-range-field"
-                    className="h-8 max-w-48 min-w-0 gap-1.5 font-normal"
-                  />
-                }
-              >
-                <span className="truncate">{fields.find((f) => f.id === field)?.label ?? "Date"}</span>
-                <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="top" className="max-h-72">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Filter by</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={field ?? ""} onValueChange={(v: unknown) => onFieldChange(String(v))}>
-                    {fields.map((f) => (
-                      <DropdownMenuRadioItem key={f.id} value={f.id} closeOnClick>
-                        {f.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
           <span
-            className={cn(
-              "text-muted-foreground text-xs tabular-nums",
-              fields && fields.length > 1 && onFieldChange && "max-sm:sr-only",
-            )}
+            className="text-muted-foreground text-xs tabular-nums"
             aria-live="polite"
           >
             {picking === "to" && range.from && !range.to
