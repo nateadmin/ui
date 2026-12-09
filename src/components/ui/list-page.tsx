@@ -3,7 +3,7 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { DataList, sortRows, type DataListProps, type ListSort } from "@/components/ui/data-list"
+import { DataList, ListColumnsMenu, sortRows, useListColumns, type DataListProps, type ListSort } from "@/components/ui/data-list"
 import { DEFAULT_PAGE_SIZES, ListPagination } from "@/components/ui/list-pagination"
 import {
   Toolbar,
@@ -22,9 +22,13 @@ import {
  *   - filters are multi-select, always: anything a person could want more than
  *     one of, they can pick more than one of
  *   - the bar, always in this order: Search, the filters, Filters (when there
- *     are more than fit), Export, then the page's actions with the main one
- *     last; icons only on a phone, and every part's icon is its own: two
+ *     are more than fit), Export, Columns, then the page's actions with the main
+ *     one last; icons only on a phone, and every part's icon is its own: two
  *     parts of one bar never share an icon, whatever kind of filter they are
+ *   - Columns is always there (a standard of every list): the person picks which
+ *     columns show and drags them into their order. Pass `columns` and
+ *     `onColumnsChange` to keep the choice on their profile; without them it
+ *     lasts until the page is left
  *   - the list: column titles that sort (up, down, then back to the list's own
  *     order), rows that open, bulk select, cards on a phone
  *   - the footer: page size, "Showing x-y of total", Previous, a page number
@@ -99,6 +103,13 @@ type ListPageProps<T> = {
   onPageSizeChange?: (size: number) => void
   pageSizes?: number[]
 
+  /**
+   * The person's own columns: the shown ids in their order, or null for the list's own. A preference
+   * the app saves to the person's profile and passes back in, like the rows per page.
+   */
+  columns?: string[] | null
+  onColumnsChange?: (columns: string[] | null) => void
+
   /** Shown above the bar, for example an error. */
   notice?: React.ReactNode
   /** Shown in place of the list, for example a loader on first load. */
@@ -122,6 +133,8 @@ function ListPage<T>({
   pageSize,
   onPageSizeChange,
   pageSizes = DEFAULT_PAGE_SIZES,
+  columns,
+  onColumnsChange,
   notice,
   placeholder,
   className,
@@ -144,6 +157,14 @@ function ListPage<T>({
   const [ownPage, setOwnPage] = React.useState(1)
   const [ownSort, setOwnSort] = React.useState<ListSort>(null)
   const [ownSize, setOwnSize] = React.useState(pageSizes[0] ?? 50)
+
+  // Which columns show, and in what order: the person's choice, on every list.
+  const [ownColumns, setOwnColumns] = React.useState<string[] | null>(null)
+  const setColumns = React.useCallback(
+    (next: string[] | null) => (onColumnsChange ? onColumnsChange(next) : setOwnColumns(next)),
+    [onColumnsChange],
+  )
+  const cols = useListColumns(list.columns, onColumnsChange ? columns : ownColumns, setColumns)
 
   const size = pageSize ?? ownSize
   const activeSort = sort !== undefined ? sort : ownSort
@@ -180,6 +201,7 @@ function ListPage<T>({
         ))}
         {filterDialog ? <ToolbarFilterDialog {...filterDialog} /> : null}
         {exportMenu ? <ToolbarExport {...exportMenu} /> : null}
+        <ListColumnsMenu {...cols.menu} />
         {actions?.map((action) => (
           <Button
             key={action.label}
@@ -200,6 +222,7 @@ function ListPage<T>({
         {placeholder ?? (
           <DataList<T>
             {...list}
+            columns={cols.columns}
             rows={shown}
             sizeFrom={total == null ? rows : undefined}
             sort={activeSort}
