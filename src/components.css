@@ -198,3 +198,12 @@
     0 0 0 2px color-mix(in oklch, var(--foreground) 8%, transparent),
     0 0 5px color-mix(in oklch, var(--foreground) 12%, transparent);
 }
+
+/*
+ * Anything you can pick from a dropdown shows the hand (owner, 12/09/2026): every option of a select,
+ * picker, search list or multi-select, and every item of a menu, in the library and in the apps. One rule
+ * here, so no menu has to remember it. A disabled choice keeps the plain arrow.
+ */
+:where([role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):not([aria-disabled="true"], [data-disabled], :disabled) {
+  cursor: pointer;
+}
