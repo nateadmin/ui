@@ -204,6 +204,10 @@ function Toolbar({
         "[&>[data-slot=button][class~=bg-primary]]:order-7 [&>[data-slot=toolbar-actions]:has(>[data-slot=button][class~=bg-primary])]:order-7 [&_[data-slot=toolbar-actions]>[data-slot=button][class~=bg-primary]]:order-[10000]",
         // Export alone in the actions slot is still the last square.
         "[&>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-6 [&>[data-slot=toolbar-export]]:order-6 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
+        // The square is the smallest thing on a bar (owner, 12/09/2026: a two-letter "TR" button sat 32px wide
+        // in a 36px bar). No button, the library's or a page's own, is ever narrower than it is tall. Written
+        // with :where() so it is only a floor: a part that sets its own minimum width keeps it.
+        "[:where(&)>button]:min-w-9 [:where(&)>[data-slot=toolbar-actions]>*]:min-w-9 [:where(&)>[data-slot=toolbar-field]_button]:min-w-9",
         // One height for every field on a bar, 36px (owner, 12/08/2026: an app's own ISO and Underwriter
         // pickers sat at 32px beside 36px filters). It reaches a picker however the page wrapped it.
         "[&_[data-slot=combobox-chips]]:min-h-9 [&_[data-slot=input]]:h-9 [&_[data-slot=select-trigger]]:h-9! [&_[data-slot=combobox-trigger]]:h-9",
@@ -252,19 +256,31 @@ function StandInIcon({ children }: { children: React.ReactNode }) {
    visible and the rest invisible, so the field is always as wide as its widest text. One text is capped at
    11rem and cut with "..." past that, so a single long name cannot take the bar. This replaces the 11/30/2026
    rule that sized the field to the text in use, which made the whole bar shift on every pick. */
-function StableLabel({ items, active }: { items: Array<{ key: string; node: React.ReactNode }>; active: string }) {
+type StableItem = {
+  key: string
+  node: React.ReactNode
+  /** Shown inside the room the other texts reserve, cut with "..." past it, and never widens the field. */
+  fits?: boolean
+  /** The whole text, for the hover tip of a text that can be cut. */
+  title?: string
+}
+
+function StableLabel({ items, active }: { items: StableItem[]; active: string }) {
   const current = items.find((item) => item.key === active) ?? items[0]
   if (!current) return null
   return (
     <span data-toolbar-label="" className="grid min-w-0 overflow-hidden text-left">
-      {items.map((item) => (
+      {items.filter((item) => !item.fits || item === current).map((item) => (
         // A row, so an icon or a color dot sits beside the text, never above it.
         <span
           key={item.key}
           aria-hidden={item === current ? undefined : true}
           data-current={item === current ? "" : undefined}
+          title={item.title}
           className={cn(
             "col-start-1 row-start-1 flex max-w-44 min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap [&>*:not(.truncate)]:shrink-0",
+            // Zero width of its own, then stretched to the cell: it takes the room that is there and asks for none.
+            item.fits && "w-0 min-w-full",
             item !== current && "invisible",
           )}
         >
@@ -905,24 +921,29 @@ function ToolbarFilter(props: ToolbarFilterProps) {
     </>
   )
 
-  let items: Array<{ key: string; node: React.ReactNode }>
+  let items: StableItem[]
   let active: string
   if (props.multiple) {
     const picked = options.filter((o) => props.values.includes(o.value))
-    // Every state it can show is laid out, so no pick changes its width: nothing picked, each single
-    // option by name, and "N selected".
+    // A filter is as small as it can be and still work (owner, 12/09/2026: "Agent: All" sat in a field
+    // sized for "Agent: Jordan Ivanova" and then for "Agent: 4 selected"). Its width comes from the text it
+    // shows with nothing picked, "Agent: All", and the count once several are picked, "Agent: 2"; no pick
+    // changes it. One picked option shows by its name alone, without
+    // the label, inside that same room: a longer name is cut with "..." and the hover tip has it whole.
     items = [
       { key: "__none", node: withLabel(label, props.placeholder) },
       ...options.map((o) => ({
         key: o.value,
+        fits: true,
+        title: label ? `${label}: ${o.label}` : o.label,
         node: (
           <>
             <Dot color={o.color} />
-            {withLabel(label, o.label)}
+            <span className="truncate">{o.label}</span>
           </>
         ),
       })),
-      ...options.slice(1).map((_, i) => ({ key: `__${i + 2}`, node: withLabel(label, `${i + 2} selected`) })),
+      ...options.slice(1).map((_, i) => ({ key: `__${i + 2}`, title: `${label ? `${label}: ` : ""}${i + 2} selected`, node: withLabel(label, String(i + 2)) })),
     ]
     active =
       picked.length === 0 ? "__none" : picked.length === 1 ? (picked[0]?.value ?? "__none") : `__${picked.length}`
