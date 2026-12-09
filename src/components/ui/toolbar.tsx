@@ -165,13 +165,20 @@ function Toolbar({
       data-tight={tight ? "true" : undefined}
       className={cn(
         "bg-card text-card-foreground flex w-full flex-wrap items-center gap-2 rounded-xl border p-2",
-        // Fields and dropdowns grow so each row is full; the tabs keep their own, far larger, grow so they
-        // take the free room first; buttons (Expand All, Export, Chat), the count, spacers (data-toolbar-spacer)
+        // Who takes the free room on a row (owner, 12/09/2026). With a search on the bar, the search takes
+        // it all and every other field and dropdown stays as wide as its own text: a filter like Access or
+        // App is small, the search is long. With no search, the fields and dropdowns share the room so the
+        // row is full. A bar that ran out of room (tight, see above) shares it as well, search included.
+        // The tabs keep their own, far larger, grow so they take the free room first; buttons (Expand All, Export, Chat), the count, spacers (data-toolbar-spacer)
         // and the actions stay at their size (a grown Expand All squeezed the tabs, 11/27/2026). Never keyed
         // on aria-hidden: an open popup marks every other part aria-hidden for screen readers, and keying on
         // it handed the open picker all the free room, so the bar moved on every click (owner, 11/30/2026:
         // nothing on the bar ever changes width).
-        "[&:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not([data-slot=button]):not(button:not([data-slot]))]:grow-[1000]",
+        "[&:not([data-icons])>[data-slot=toolbar-search]]:grow-[1000]",
+        "[&:not([data-icons]):not(:has(>[data-slot=toolbar-search]))>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not([data-slot=button]):not(button:not([data-slot]))]:grow-[1000]",
+        "[&[data-tight]:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not([data-slot=button]):not(button:not([data-slot]))]:grow-[1000]",
+        // Tight with a search: a dropdown still stops at the width of its own text, and the search takes the rest.
+        "[&[data-tight]:not([data-icons]):has(>[data-slot=toolbar-search])>[data-slot=toolbar-filter]]:max-w-fit [&[data-tight]:not([data-icons]):has(>[data-slot=toolbar-search])>[data-slot=toolbar-tree-filter]]:max-w-fit [&[data-tight]:not([data-icons]):has(>[data-slot=toolbar-search])>[data-slot=multi-select-trigger]]:max-w-fit",
         // Tight (see above): every field, the search too, starts from 7rem, then they share the row. The date
         // range keeps its own width, it never cuts a date.
         "[&[data-tight]:not([data-icons])>*:not([data-toolbar-spacer]):not([data-base-ui-focus-guard]):not([data-slot=toolbar-actions]):not([data-slot=toolbar-tabs]):not([data-slot=toolbar-fold-all]):not([data-slot=toolbar-count]):not([data-slot=toolbar-export]):not(button:not([data-slot])):not([data-slot=toolbar-search]):not([data-slot=date-range-trigger])]:basis-28",
@@ -190,6 +197,11 @@ function Toolbar({
         // right. Every part with a name on it (fields, dropdowns, Chat, Add user, the page's own actions)
         // sits before the group. People learn the icons, and the bar keeps its room for the search and tabs.
         "[&>[data-slot=toolbar-fold-all]]:order-1 [&>[data-slot=toolbar-filter][data-status]]:order-2 [&>[data-slot=date-range-trigger]]:order-3 [&>[data-slot=toolbar-filter-dialog]]:order-4 [&>[data-slot=customize-menu-trigger]]:order-5",
+        // The page's main action (Add user, New task: the filled button) is the last thing on the bar, to the
+        // right of every icon square (owner, 12/09/2026: the call to action is always on the far right). The
+        // actions slot follows it there when it holds one, and inside the slot it comes after Export. It is found
+        // by its fill, so an app's own copy of Button is placed the same way.
+        "[&>[data-slot=button][class~=bg-primary]]:order-7 [&>[data-slot=toolbar-actions]:has(>[data-slot=button][class~=bg-primary])]:order-7 [&_[data-slot=toolbar-actions]>[data-slot=button][class~=bg-primary]]:order-[10000]",
         // Export alone in the actions slot is still the last square.
         "[&>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-6 [&>[data-slot=toolbar-export]]:order-6 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
         // One height for every field on a bar, 36px (owner, 12/08/2026: an app's own ISO and Underwriter
@@ -269,9 +281,9 @@ function Dot({ color }: { color?: string }) {
 }
 
 /* Every dropdown trigger on the toolbar follows one rule: same height, and as wide as the widest text it
-   can show (see StableLabel), so it never changes width. The free room on the row is then shared out
-   evenly: every dropdown grows by the same amount (the Toolbar's grow rule), so a row never ends in
-   empty space. When a row runs short the dropdowns give way together, down to 7rem, with "...". */
+   can show (see StableLabel), so it never changes width. Beside a search it stays that wide and the search
+   takes the free room; on a bar with no search the dropdowns share the free room evenly (the Toolbar's
+   grow rule). When a row runs short the dropdowns give way together, down to 7rem, with "...". */
 const triggerClass = "min-w-28 shrink gap-2 overflow-hidden font-normal"
 
 /* ---------- Views ---------- */
