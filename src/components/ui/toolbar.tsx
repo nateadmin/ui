@@ -204,6 +204,9 @@ function Toolbar({
         // actions slot follows it there when it holds one, and inside the slot it comes after Export. It is found
         // by its fill, so an app's own copy of Button is placed the same way.
         "[&>[data-slot=button][class~=bg-primary]]:order-7 [&>[data-slot=toolbar-actions]:has(>[data-slot=button][class~=bg-primary])]:order-7 [&_[data-slot=toolbar-actions]>[data-slot=button][class~=bg-primary]]:order-[10000]",
+        // One filled button per bar (owner, 12/09/2026): beside a page's filled main action Export is a plain
+        // square that turns blue only under the pointer; where Export is the only action it stays filled.
+        "[&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:border-border [&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:bg-background [&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:text-foreground dark:[&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:border-input dark:[&:has([data-slot=button][class~=bg-primary])_[data-slot=toolbar-export]:not(:hover)]:bg-input/30",
         // Export alone in the actions slot still takes Export's place.
         "[&>[data-slot=toolbar-actions]:has(>[data-slot=toolbar-export]:only-child)]:order-5 [&>[data-slot=toolbar-export]]:order-5 [&_[data-slot=toolbar-actions]>[data-slot=toolbar-export]]:order-last [&:not(:has(>[data-slot=toolbar-actions]))>[data-slot=toolbar-export]]:ml-auto",
         // The square is the smallest thing on a bar (owner, 12/09/2026: a two-letter "TR" button sat 32px wide
@@ -781,7 +784,7 @@ function ToolbarSearch({
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
         aria-expanded={matches ? open : undefined}
-        className={cn("h-9 pl-9 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none", end ? "pr-24" : "pr-9")}
+        className={cn("h-9 pl-9 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none", end ? "pr-24" : hasText ? "pr-9" : "pr-3")}
         onKeyDown={(e) => {
           if (e.key === "Escape") setDismissed(true)
           props.onKeyDown?.(e)
