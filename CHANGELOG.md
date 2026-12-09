@@ -1,5 +1,11 @@
 # @nateadmin/ui
 
+## 0.36.2
+
+### Patch Changes
+
+- dbba1cc: Toolbar: Columns is the last icon square on every bar, after Export; only the page's main action comes after it.
+
 ## 0.36.1
 
 ### Patch Changes
