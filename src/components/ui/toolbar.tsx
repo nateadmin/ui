@@ -717,7 +717,7 @@ function ToolbarDateRange({
   return (
     <>
       {onFieldsChange ? (
-        <ToolbarFilter multiple label="Date" placeholder="All" options={options} values={picked} onValuesChange={onFieldsChange} />
+        <ToolbarFilter multiple fitNames label="Date" placeholder="All" options={options} values={picked} onValuesChange={onFieldsChange} />
       ) : (
         <ToolbarFilter label="Date" options={options} value={picked[0] ?? options[0]?.value ?? ""} onValueChange={(v) => onFieldChange?.(v)} />
       )}
@@ -922,6 +922,11 @@ type MultiFilterProps = FilterBase & {
   onValuesChange: (values: string[]) => void
   /** Shown when nothing is selected, for example "All statuses". */
   placeholder: string
+  /**
+   * Reserve room for every option name, so one picked name is never cut. Only for a short fixed list of
+   * short names (the dates a range can apply to); a list of people stays sized for "Label: All".
+   */
+  fitNames?: boolean
 }
 
 type ToolbarFilterProps = SingleFilterProps | MultiFilterProps
@@ -970,7 +975,7 @@ function ToolbarFilter(props: ToolbarFilterProps) {
       { key: "__none", node: withLabel(label, props.placeholder) },
       ...options.map((o) => ({
         key: o.value,
-        fits: true,
+        fits: !props.fitNames,
         title: label ? `${label}: ${o.label}` : o.label,
         node: (
           <>
